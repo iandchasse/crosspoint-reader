@@ -256,7 +256,7 @@ inline SettingInfo buildLongPressMenuSetting() {
 
 // Menu order differs from the persisted enum order, so map by value. Upstream's entries come
 // first, in upstream's order, then Silkscreen's Toggle Frontlight (keyFrontlightAvailable()).
-// Choosing it turns the power double-click off (CrossPointSettings::powerDoubleClickLight()),
+// Choosing it turns the power double-click off (CrossPointSettings::powerDoubleClickEnabled()),
 // which would otherwise toggle twice.
 inline ButtonSettingOptions shortPowerButtonOptions() {
   ButtonSettingOptions options = {{{StrId::STR_IGNORE, CrossPointSettings::IGNORE},
@@ -280,7 +280,7 @@ inline ButtonSettingOptions shortPowerButtonOptions() {
     options.entries[options.count++] = {StrId::STR_READER_MENU, CrossPointSettings::PWR_READER_MENU};
   }
   if (keyFrontlightAvailable()) {
-    options.entries[options.count++] = {StrId::STR_TOGGLE_FRONTLIGHT, CrossPointSettings::TOGGLE_FRONTLIGHT};
+    options.entries[options.count++] = {StrId::STR_TOGGLE_FRONTLIGHT, CrossPointSettings::PWR_FRONTLIGHT};
   }
   return options;
 }
@@ -290,7 +290,7 @@ inline ButtonSettingOptions shortPowerButtonOptions() {
 // upstream's Bookmark, Sync and Reader Menu (above), and what it saved there before them was its
 // Toggle Frontlight (then 7): such a file loads as Ignore, not as an action nobody picked.
 inline bool shortPowerButtonValueAccepted(const uint8_t value) {
-  if (value == CrossPointSettings::TOGGLE_FRONTLIGHT) return keyFrontlightAvailable();
+  if (value == CrossPointSettings::PWR_FRONTLIGHT) return keyFrontlightAvailable();
   if (BoardConfig::isSilkscreen() && value >= CrossPointSettings::PWR_BOOKMARK &&
       value <= CrossPointSettings::PWR_READER_MENU) {
     return false;
@@ -324,12 +324,39 @@ inline void setShortPowerButtonFromDisplayValue(const uint8_t displayValue) {
 // with the touch panel (Confirm is listed only with one).
 inline int shortPowerButtonToggleFrontlightIndex() {
   const auto options = shortPowerButtonOptions();
-  return buttonSettingIndex(options, CrossPointSettings::TOGGLE_FRONTLIGHT);
+  return buttonSettingIndex(options, CrossPointSettings::PWR_FRONTLIGHT);
 }
 
 inline SettingInfo buildShortPowerButtonSetting() {
   return SettingInfo::DynamicEnum(StrId::STR_SHORT_PWR_BTN, buildShortPowerButtonValues(), shortPowerButtonDisplayValue,
                                   setShortPowerButtonFromDisplayValue, "shortPwrBtn", StrId::STR_CAT_CONTROLS);
+}
+
+inline ButtonSettingOptions doublePowerButtonOptions() {
+  auto options = shortPowerButtonOptions();
+  // Silkscreen already has the frontlight as its last short-click option.
+  if (!keyFrontlightAvailable()) ++options.count;
+  options.entries[options.count - 1] = {StrId::STR_FRONTLIGHT, CrossPointSettings::PWR_FRONTLIGHT};
+  return options;
+}
+
+inline SettingInfo buildDoublePowerButtonSetting() {
+  const auto options = doublePowerButtonOptions();
+  std::vector<StrId> labels;
+  labels.reserve(options.count);
+  for (uint8_t i = 0; i < options.count; ++i) labels.push_back(options.entries[i].label);
+  return SettingInfo::DynamicEnum(
+      StrId::STR_POWER_DOUBLE_CLICK, std::move(labels),
+      []() -> uint8_t {
+        const auto options = doublePowerButtonOptions();
+        const int index = buttonSettingIndex(options, SETTINGS.doublePwrBtn);
+        return index >= 0 ? static_cast<uint8_t>(index) : CrossPointSettings::IGNORE;
+      },
+      [](uint8_t value) {
+        const auto options = doublePowerButtonOptions();
+        SETTINGS.doublePwrBtn = value < options.count ? options.entries[value].value : CrossPointSettings::IGNORE;
+      },
+      "doublePwrBtn", StrId::STR_CAT_CONTROLS);
 }
 
 inline std::vector<StrId> homeThemeValues() {

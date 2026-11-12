@@ -11,6 +11,7 @@ with tempfile.TemporaryDirectory(prefix="silkscreen-750-tag-") as directory:
     harness = folder / "tag.cpp"
     harness.write_text(r'''
 #include "FirmwareBoardTag.h"
+#include "ExpectedBoardName.h"
 #include <cassert>
 #include <cstring>
 #include <string>
@@ -31,8 +32,9 @@ int main() {
     for name, variant in [("silkscreen", []), ("silkscreen-368", ["-DFREEINK_SILKSCREEN_368=1"]),
                           ("silkscreen-750", ["-DFREEINK_SILKSCREEN_750=1"])]:
         binary = folder / (name + (".exe" if os.name == "nt" else ""))
+        (folder / "ExpectedBoardName.h").write_text(f'#define EXPECTED_NAME "{name}"\n', encoding="utf-8")
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-DFREEINK_DEVICE_SILKSCREEN=1",
-                        f'-DEXPECTED_NAME="{name}"', *variant, "-I" + str(folder),
+                        *variant, "-I" + str(folder),
                         "-I" + str(ROOT / "src/network"), str(harness),
                         str(ROOT / "src/network/FirmwareBoardTag.cpp"), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)

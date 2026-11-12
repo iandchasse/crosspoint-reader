@@ -84,12 +84,6 @@ FontDecompressor fontDecompressor;
 SdCardFontSystem sdFontSystem;
 FontCacheManager fontCacheManager(renderer.getFontMap(), renderer.getSdCardFonts(), renderer.getTtfFonts());
 static unsigned long allowSleepAt = 0;
-static unsigned long lastPowerClickAt = 0;
-
-namespace {
-constexpr unsigned long POWER_DOUBLE_CLICK_MS = 500;
-constexpr unsigned long POWER_CLICK_MAX_HOLD_MS = 300;
-}  // namespace
 
 // A wake hold must never become an in-app power-button action.  Boot may continue
 // while the button is held; swallow the one release that ends that wake gesture.
@@ -380,27 +374,6 @@ void handleSlideSwitch() {
   SETTINGS.saveToFile();
   activityManager.requestUpdate();
   LOG_INF("SWITCH", "Slide switch %s", on ? "on" : "off");
-}
-
-bool handlePowerDoubleClickLight() {
-  if (!SETTINGS.powerDoubleClickLight() || !gpio.wasReleased(HalGPIO::BTN_POWER)) {
-    return false;
-  }
-
-  const unsigned long now = millis();
-  if (gpio.getPowerButtonHeldTime() > POWER_CLICK_MAX_HOLD_MS) {
-    lastPowerClickAt = 0;
-    return false;
-  }
-
-  if (lastPowerClickAt == 0 || now - lastPowerClickAt > POWER_DOUBLE_CLICK_MS) {
-    lastPowerClickAt = now;
-    return false;
-  }
-
-  lastPowerClickAt = 0;
-  toggleFrontlight();
-  return true;
 }
 
 // Bluetooth page turner (lib/BlePageTurner): what the module may ask of this firmware. The module
@@ -1671,6 +1644,7 @@ void loop() {
   // a page turn, refresh, or other short power-button action.
   if (wakePowerReleasePending && !gpio.isPressed(HalGPIO::BTN_POWER)) {
     wakePowerReleasePending = false;
+    mappedInputManager.resetPowerButtonInput();
     return;
   }
 
@@ -1683,6 +1657,7 @@ void loop() {
   static bool screenshotButtonsReleased = true;
   static bool screenshotComboActive = false;
   if (gpio.isPressed(HalGPIO::BTN_POWER) && gpio.isPressed(HalGPIO::BTN_DOWN)) {
+    mappedInputManager.resetPowerButtonInput();
     screenshotComboActive = true;
     if (screenshotButtonsReleased) {
       screenshotButtonsReleased = false;
@@ -1695,6 +1670,7 @@ void loop() {
     return;
   }
   if (screenshotComboActive) {
+    mappedInputManager.resetPowerButtonInput();
     if (gpio.isPressed(HalGPIO::BTN_POWER)) {
       pauseWhileChordHeld();
       return;
@@ -1708,73 +1684,8 @@ void loop() {
     screenshotComboActive = false;
   }
 
-  // A click already past its window is noted before the double-click handler below can
-  // re-arm lastPowerClickAt with this pass's own release (a second tap that lands in the
-  // first pass after the window): the first click is then still handed back.
-  const unsigned long armedClickAt = lastPowerClickAt;
-  const bool pendingClickExpired = armedClickAt != 0 && millis() - armedClickAt > POWER_DOUBLE_CLICK_MS;
-
-  // Consume the second power-button release of a front-light double-click (X4 Pro,
-  // Silkscreen) so it does not also run a configured short-power action.
-  if (handlePowerDoubleClickLight()) {
-    return;
-  }
-
-  const bool powerDoubleClickLight = SETTINGS.powerDoubleClickLight();
-  const auto shortPwr = SETTINGS.shortPwrBtn;
-  const bool clickWindowPassed = lastPowerClickAt != 0 && millis() - lastPowerClickAt > POWER_DOUBLE_CLICK_MS;
-  // Silkscreen: with the double-click live, every other short-click action (Page Turn,
-  // Refresh, Footnotes, Ignore) also waits out the window. Acting on the first release
-  // made a double-click run that action, and when the action's refresh held the loop past
-  // the window, run it twice and never toggle the light. The click's release is hidden
-  // and handed back once the window passes with no second click. Sleep and, with a touch
-  // panel, Confirm keep their own deferrals below (the X4 Pro's, unchanged); without a
-  // panel Confirm has none, so it takes this one.
-  const bool deferClickActions = powerDoubleClickLight && BoardConfig::isSilkscreen() &&
-                                 shortPwr != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
-                                 !(shortPwr == CrossPointSettings::SHORT_PWRBTN::PWR_CONFIRM && gpio.hasTouch());
-  if (deferClickActions) {
-    const bool clickReleased =
-        gpio.wasReleased(HalGPIO::BTN_POWER) && gpio.getPowerButtonHeldTime() <= POWER_CLICK_MAX_HOLD_MS;
-    // This pass's own release re-armed the timer for the click it hides: keep that one armed.
-    if (pendingClickExpired && lastPowerClickAt == armedClickAt) lastPowerClickAt = 0;
-    mappedInputManager.setPowerClickDeferral(clickReleased, pendingClickExpired);
-  } else if (clickWindowPassed &&
-             !(powerDoubleClickLight && (shortPwr == CrossPointSettings::SHORT_PWRBTN::SLEEP ||
-                                         shortPwr == CrossPointSettings::SHORT_PWRBTN::PWR_CONFIRM))) {
-    // Expire a click no deferral below will consume, so a later switch to Sleep or
-    // Confirm cannot act on it.
-    lastPowerClickAt = 0;
-  }
-
-#if FREEINK_CAP_TOUCH
-  // A single power click becomes Confirm only after the frontlight
-  // double-click window expires without a second click.
-  mappedInputManager.setPowerConfirmClickFrame(false);
-  if (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PWR_CONFIRM && powerDoubleClickLight) {
-    if (lastPowerClickAt != 0 && millis() - lastPowerClickAt > POWER_DOUBLE_CLICK_MS) {
-      lastPowerClickAt = 0;
-      mappedInputManager.setPowerConfirmClickFrame(true);
-    }
-    // A release held too long to be a double-click candidate (but still within
-    // the normal Confirm press duration) never reaches handlePowerDoubleClickLight's
-    // click tracking above, so it needs its own Confirm check here.
-    if (mappedInputManager.wasReleased(MappedInputManager::Button::Power) &&
-        gpio.getPowerButtonHeldTime() > POWER_CLICK_MAX_HOLD_MS &&
-        gpio.getPowerButtonHeldTime() <= SETTINGS.getPowerButtonDuration()) {
-      mappedInputManager.setPowerConfirmClickFrame(true);
-    }
-  }
-#endif
-
-  // Same deferral for SLEEP: getPowerButtonDuration() drops to 10ms so a quick
-  // tap sleeps the device, which otherwise fires on button-down and never lets
-  // a second click land. Sleep only once the double-click window has passed.
-  if (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP && powerDoubleClickLight &&
-      lastPowerClickAt != 0 && millis() - lastPowerClickAt > POWER_DOUBLE_CLICK_MS) {
-    lastPowerClickAt = 0;
+  if (mappedInputManager.powerSleepClick()) {
     enterDeepSleep();
-    // This should never be hit as `enterDeepSleep` calls esp_deep_sleep_start
     return;
   }
 
@@ -1794,9 +1705,9 @@ void loop() {
   // With the double-click and SLEEP, a press still within the click window is a
   // double-click candidate — let it be released and evaluated above instead
   // of sleeping on button-down.
-  const bool awaitingDoubleClickWindow = powerDoubleClickLight &&
+  const bool awaitingDoubleClickWindow = SETTINGS.powerDoubleClickEnabled() &&
                                          SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP &&
-                                         gpio.getPowerButtonHeldTime() <= POWER_CLICK_MAX_HOLD_MS;
+                                         gpio.getPowerButtonHeldTime() <= PowerButtonInput::MAX_CLICK_HOLD_MS;
 
   if (!awaitingDoubleClickWindow && powerReleasedSinceWake && millis() >= allowSleepAt &&
       gpio.isPressed(HalGPIO::BTN_POWER) && gpio.getPowerButtonHeldTime() > SETTINGS.getPowerButtonDuration()) {
@@ -1824,7 +1735,7 @@ void loop() {
 
   // Refresh screen when power button is short-pressed with FORCE_REFRESH setting.
   if (mappedInputManager.homeButtonAction() == HomeButtonAction::ToggleFrontlight ||
-      (SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::TOGGLE_FRONTLIGHT &&
+      (SETTINGS.shortPwrBtn == CrossPointSettings::PWR_FRONTLIGHT &&
        mappedInputManager.wasReleased(MappedInputManager::Button::Power))) {
     toggleFrontlight();
   }

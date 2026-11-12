@@ -66,17 +66,10 @@ uint8_t CrossPointSettings::sleepTimeoutEnumToMinutes(const uint8_t legacyValue)
   }
 }
 
-bool CrossPointSettings::boardHasPowerDoubleClickLight() {
-#if FREEINK_CAP_FRONTLIGHT
-  // Silkscreen only when its build has the light (frontlight_flags may drop it).
-  return BoardConfig::isX4Pro() || (BoardConfig::isSilkscreen() && BoardConfig::hasPwmFrontlight());
-#else
-  return BoardConfig::isX4Pro();
-#endif
-}
+bool CrossPointSettings::boardHasPowerDoubleClick() { return BoardConfig::isX4Pro() || keyFrontlightAvailable(); }
 
-bool CrossPointSettings::powerDoubleClickLight() const {
-  return doubleClickPwrLight && shortPwrBtn != TOGGLE_FRONTLIGHT && boardHasPowerDoubleClickLight();
+bool CrossPointSettings::powerDoubleClickEnabled() const {
+  return boardHasPowerDoubleClick() && doublePwrBtn != IGNORE && shortPwrBtn != PWR_FRONTLIGHT;
 }
 
 void CrossPointSettings::toJson(JsonDocument& doc) const {
@@ -122,11 +115,10 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   if (dictionaryName[0] != '\0') {
     doc["dictionaryName"] = dictionaryName;
   }
-  // These two list positions map to board-specific values (longPressMenuValues() and
-  // shortPowerButtonOptions() in SettingsList.h), so the generic persistence loop skips them
-  // and they are saved by value.
+  // These controls use board-specific display indices, so persist their action IDs.
   doc["longPressMenuFunction"] = longPressMenuFunction;
   doc["shortPwrBtn"] = shortPwrBtn;
+  doc["doublePwrBtn"] = doublePwrBtn;
 
   // Language -- managed by LanguageSelectActivity, not in SettingsList.
   // Stored as ISO code string ("EN", "DE", ...) for stability across enum reorders.
@@ -283,14 +275,14 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   // Font family — uses dynamic getter/setter in SettingsList so the generic loop skips it.
   const uint8_t storedFontFamily = doc["fontFamily"] | STORED_NOTOSANS;
   fontFamily = NOTOSANS;
-  // These two controls map list positions to values that differ by board, so the generic
-  // settings loop skips them. Persisted values are stable across boards; one this board
-  // does not accept (Silkscreen's Toggle Frontlight and front-light panel on another board)
-  // falls back to the default.
+  // Keep the saved action IDs and migrate the old double-click light toggle.
   const uint8_t storedLongPress = doc["longPressMenuFunction"] | static_cast<uint8_t>(LP_MENU_DISABLED);
   longPressMenuFunction = longPressMenuValueAccepted(storedLongPress) ? storedLongPress : LP_MENU_DISABLED;
   const uint8_t storedShortPwr = doc["shortPwrBtn"] | static_cast<uint8_t>(IGNORE);
   shortPwrBtn = shortPowerButtonValueAccepted(storedShortPwr) ? storedShortPwr : IGNORE;
+  doublePwrBtn =
+      clamp(doc["doublePwrBtn"] | (uint8_t)((doc["doubleClickPwrLight"] | (uint8_t)1) ? PWR_FRONTLIGHT : IGNORE),
+            (uint8_t)SHORT_PWRBTN_COUNT, (uint8_t)PWR_FRONTLIGHT);
   if (BoardConfig::hasHomeKey() && doc["homeButtonLongPressAction"].isNull() &&
       !doc["longPressMenuFunction"].isNull()) {
     static constexpr HomeButtonAction LEGACY[] = {HomeButtonAction::Sync,       HomeButtonAction::Ignore,

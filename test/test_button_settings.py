@@ -30,6 +30,7 @@ struct CrossPointSettings {
 """ + enums + r"""
   uint8_t longPressMenuFunction = 0;
   uint8_t shortPwrBtn = 0;
+  uint8_t doublePwrBtn = PWR_FRONTLIGHT;
 } SETTINGS;
 namespace BoardConfig {
 bool silk, touch, home, keys, pwm;
@@ -56,7 +57,7 @@ int position(const std::vector<uint8_t>& values, uint8_t value, int fallback) {
 int main() {
   // These fixtures pin the existing storage contract, independently of the menu builders.
   static_assert(CrossPointSettings::LP_MENU_FRONTLIGHT_PANEL == 7);
-  static_assert(CrossPointSettings::TOGGLE_FRONTLIGHT == 10);
+  static_assert(CrossPointSettings::PWR_FRONTLIGHT == 10);
   const std::vector<uint8_t> longMenus[] = {
       {0, 1, 2, 3, 5, 6}, {0, 1, 2, 3, 5, 6, 7}, {0, 1, 2, 3, 4, 5, 6}};
   const std::vector<uint8_t> shortMenus[] = {
@@ -83,8 +84,14 @@ int main() {
     const auto& shortValues = shortMenus[(BoardConfig::touch ? bareTouch ? 4 : 2 : 0) + light];
     const auto longSetting = buildLongPressMenuSetting();
     const auto shortSetting = buildShortPowerButtonSetting();
+    const auto doubleSetting = buildDoublePowerButtonSetting();
     assert(longSetting.labels.size() == longValues.size());
     assert(shortSetting.labels.size() == shortValues.size());
+    assert(doubleSetting.labels.size() == shortValues.size() + (light ? 0 : 1));
+    assert(doubleSetting.labels.back() == StrId::STR_FRONTLIGHT);
+    doubleSetting.set(static_cast<uint8_t>(doubleSetting.labels.size() - 1));
+    assert(SETTINGS.doublePwrBtn == CrossPointSettings::PWR_FRONTLIGHT);
+    assert(doubleSetting.get() == doubleSetting.labels.size() - 1);
     for (size_t i = 0; i < longValues.size(); ++i) {
       assert(longSetting.labels[i] == longLabels[longValues[i]]);
       longSetting.set(static_cast<uint8_t>(i));

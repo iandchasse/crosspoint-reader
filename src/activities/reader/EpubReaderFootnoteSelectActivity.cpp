@@ -61,16 +61,8 @@ void EpubReaderFootnoteSelectActivity::loop() {
     return;
   }
 
-  // Power confirms too, unless it is the light's toggle (Short Power: Toggle Frontlight),
-  // or Silkscreen's power double-click defers its Sleep or Confirm by 500 ms: that click
-  // then acts later, so jumping on its release would act twice.
-  const auto pwr = SETTINGS.shortPwrBtn;
-  const bool powerDeferred = BoardConfig::isSilkscreen() && SETTINGS.powerDoubleClickLight() &&
-                             (pwr == CrossPointSettings::SHORT_PWRBTN::SLEEP ||
-                              (pwr == CrossPointSettings::SHORT_PWRBTN::PWR_CONFIRM && mappedInput.hasTouch()));
-  const bool powerConfirms = pwr != CrossPointSettings::SHORT_PWRBTN::TOGGLE_FRONTLIGHT && !powerDeferred;
   if ((mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
-       (powerConfirms && mappedInput.wasReleased(MappedInputManager::Button::Power))) &&
+       (SETTINGS.shortPwrBtn != CrossPointSettings::PWR_FRONTLIGHT && mappedInput.wasPowerSingleClick())) &&
       !footnoteLinks.empty()) {
     performJump();
     return;
@@ -127,12 +119,8 @@ bool EpubReaderFootnoteSelectActivity::drawHighlightWithSnapshot() {
   snapshotH = static_cast<int16_t>(hh);
   snapshotIdx = saved ? selected : -1;
 
-  renderer.fillRect(hx, hy, hw, hh, true);
-  // Draw a small marker (the footnote number) at the highlight position
-  const char* number = footnoteLinks[selected].footnote->number;
-  if (number[0]) {
-    renderer.drawText(SETTINGS.getReaderFontId(), x, y - 1, number, false);
-  }
+  renderer.fillRectDither(x, y, link->width, link->height, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
+  renderer.drawRect(x - 2, y - 2, link->width + 4, link->height + 4, true);
   return saved;
 }
 

@@ -163,7 +163,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Short power button press actions. Touch boards get PWR_CONFIRM in place of
   // CREATE_CLIPPING; touch boards without a home key also get the reader
   // shortcuts (see SettingsList.h). Persisted by index: append only. Silkscreen's
-  // TOGGLE_FRONTLIGHT is offered on Silkscreen with a front light
+  // PWR_FRONTLIGHT is offered for a short click on Silkscreen with a front light
   // (keyFrontlightAvailable() in SettingsList.h); it replaces the power double-click,
   // which it would undo.
   enum SHORT_PWRBTN {
@@ -177,7 +177,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     PWR_BOOKMARK = 7,
     PWR_SYNC = 8,
     PWR_READER_MENU = 9,
-    TOGGLE_FRONTLIGHT = 10,  // Silkscreen: after upstream's 9 (saved as 7 before upstream's Bookmark took it)
+    PWR_FRONTLIGHT = 10,
     SHORT_PWRBTN_COUNT
   };
 
@@ -305,14 +305,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t textAntiAliasing = 1;
   // Short power button click behaviour
   uint8_t shortPwrBtn = IGNORE;
-  // X4 Pro and Silkscreen: double-click power toggles the frontlight. Disabling frees the
-  // power button for shortPwrBtn actions without the double-click wait.
-  uint8_t doubleClickPwrLight = 1;
-  // The board has the power double-click for the front light (X4 Pro, Silkscreen).
-  static bool boardHasPowerDoubleClickLight();
-  // The double-click is live: such a board, the setting on, and Short Power not already
-  // toggling the light with a single press (a double-click would then toggle it twice).
-  bool powerDoubleClickLight() const;
+  // X4 Pro and Silkscreen double click; Ignore disables the single-click delay.
+  uint8_t doublePwrBtn = PWR_FRONTLIGHT;
+  static bool boardHasPowerDoubleClick();
+  bool powerDoubleClickEnabled() const;
   uint8_t homeButtonTapAction = static_cast<uint8_t>(HomeButtonAction::Home);
   uint8_t homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::ToggleFrontlight);
   uint8_t homeButtonLongPressAction = static_cast<uint8_t>(HomeButtonAction::ReaderMenu);
@@ -391,6 +387,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t pluginHubPromptHidden = 0;
   // Show hidden files/directories (starting with '.') in the file browser (0 = hidden, 1 = show)
   uint8_t showHiddenFiles = 0;
+  // Show each file's extension at the end of its row in the file browser (0 = hide, 1 = show)
+  uint8_t showFileExtensions = 1;
   // Show the title and author read from inside each book rather than its
   // filename. Users can disable this to make index rebuilds skip EPUB parsing.
   uint8_t libraryUseMetadata = 1;

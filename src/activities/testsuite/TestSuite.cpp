@@ -38,7 +38,7 @@ void pinSettings() {
   s.shortPwrBtn = CrossPointSettings::IGNORE;
   // No power double-click: it would light the boost with no load confirmed, and it
   // swallows the second release of a quick POWER pair (T3 counts every one).
-  s.doubleClickPwrLight = 0;
+  s.doublePwrBtn = CrossPointSettings::IGNORE;
   // The light stays off until a front-light test has the load confirmed.
   s.frontlightOn = 0;
   s.frontlightRestoreOnWake = 0;
