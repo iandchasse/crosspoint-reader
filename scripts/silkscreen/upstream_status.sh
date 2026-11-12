@@ -367,12 +367,13 @@ if [ -e "$CI/.git" ]; then
     v368_need "$CI" scripts/git_branch.py "'-368-silkscreen-batlog'" 1
     v368_file "$CI" scripts/silkscreen/check_no_touch.sh
     v368_need "$CI" include/DeviceCapabilities.h '^#elif FREEINK_SILKSCREEN_368' 1
-    # The ten deviceHasX3Panel() sites: v368_variant_app counts the HalDisplay ones and one in main.cpp only.
+    # The variant's layout sites. Dashboard uses one shared layout for its cover, stats and footer.
     v368_need "$CI" src/main.cpp 'deviceHasX3Panel()' 2
     v368_need "$CI" src/activities/ScreenTransitionRefresh.h 'deviceHasX3Panel()' 1
     v368_need "$CI" src/activities/boot_sleep/SleepActivity.cpp 'deviceHasX3Panel()' 1
-    v368_need "$CI" src/components/themes/dashboard/DashboardTheme.cpp 'deviceHasX3Panel()' 3
-    v368_need "$CI" src/components/themes/minimal/MinimalTheme.cpp 'deviceHasX3Panel()' 1
+    v368_need "$CI" src/components/themes/dashboard/DashboardTheme.cpp 'const int shift = (deviceHasX3Panel()' 1
+    v368_atmost "$CI" src/components/themes/dashboard/DashboardTheme.cpp 'gpio.deviceIsX3()' 0
+    v368_need "$CI" src/components/themes/minimal/MinimalTheme.cpp 'deviceHasX3Panel()' 3
     v368_need "$CI" src/SettingsList.cpp 'deviceHasX3Panel()' 1
     v368_need "$CI" src/network/CrossPointWebServer.cpp 'deviceHasX3Panel()' 1
     if [ -f "$CI/platformio.ini" ]; then
