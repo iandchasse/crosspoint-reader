@@ -1,4 +1,4 @@
-# silkscreen sync census; app 796e5b20, sdk fe3c495; RULE<TAB>path<TAB>count<TAB>text
+# silkscreen sync census; app 4213ce7c, sdk ccd7e91; RULE<TAB>path<TAB>count<TAB>text
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::awakeCeilingPassed(const unsigned long sleepTimeoutMs) const {
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::backgroundNetworkMustStop(const unsigned long sleepTimeoutMs) {
 AWAKE	lib/hal/HalPowerManager.cpp	1	const unsigned long ceilingMs = awakeCeilingMs(sleepTimeoutMs);
@@ -84,17 +84,24 @@ CUTOFF	src/network/WebDAVHandler.cpp	1	#include "CutoffAbortPrint.h"
 CUTOFF	src/network/WebDAVHandler.cpp	1	CutoffAbortPrint out(client);
 CUTOFF	src/network/WebDAVHandler.cpp	1	if (powerManager.lowBatteryCutoffTripped()) {
 LIGHT	lib/I18n/translations/english.yaml	1	STR_FRONTLIGHT: "Frontlight"
+LIGHT	lib/I18n/translations/english.yaml	1	STR_FRONTLIGHT_STARTUP_FAILED: "Frontlight check failed; light off."
 LIGHT	lib/I18n/translations/english.yaml	1	STR_TOGGLE_FRONTLIGHT: "Toggle Frontlight"
+LIGHT	lib/hal/HalFrontlight.cpp	1	!freeink::frontlight::restoreDue(millis(), firstPaintMs, BoardConfig::ACTIVE.frontlight.restoreHoldoffMs))
 LIGHT	lib/hal/HalFrontlight.cpp	1	#include "HalFrontlight.h"
 LIGHT	lib/hal/HalFrontlight.cpp	1	HalFrontlight HalFrontlight::instance;
+LIGHT	lib/hal/HalFrontlight.cpp	1	LOG_ERR("LIGHT", "Frontlight startup check failed; saved wake preference retained");
 LIGHT	lib/hal/HalFrontlight.cpp	1	LOG_INF("LIGHT", "Frontlight not restored: no light answered its last switch-on");
 LIGHT	lib/hal/HalFrontlight.cpp	1	LOG_INF("LIGHT", "Frontlight up: %u%% warm=%u%% %s", lastBrightness, manager.colorTemperature(), lit ? "on" : "off");
+LIGHT	lib/hal/HalFrontlight.cpp	1	LOG_INF("LIGHT", "Restore skipped: last switch-on found no frontlight");
 LIGHT	lib/hal/HalFrontlight.cpp	1	bool HalFrontlight::hasColourSelect() const {
 LIGHT	lib/hal/HalFrontlight.cpp	1	bool HalFrontlight::warmthIsSelection() const { return hasColourSelect() && !manager.blendsColour(); }
 LIGHT	lib/hal/HalFrontlight.cpp	1	const auto& fl = BoardConfig::ACTIVE.frontlight;
+LIGHT	lib/hal/HalFrontlight.cpp	1	const bool noLoad = manager.load() == freeink::frontlight::Load::Absent;
 LIGHT	lib/hal/HalFrontlight.cpp	1	if (!lit || !manager.fault() || manager.load() != freeink::frontlight::Load::Absent) return;
 LIGHT	lib/hal/HalFrontlight.cpp	1	if (lit) manager.setBrightness(lastBrightness);
+LIGHT	lib/hal/HalFrontlight.cpp	2	manager.setBrightness(0);
 LIGHT	lib/hal/HalFrontlight.cpp	1	manager.setBrightness(0); // dark and re-armed; the SDK's record keeps "no light"
+LIGHT	lib/hal/HalFrontlight.cpp	1	manager.setBrightness(lastBrightness);
 LIGHT	lib/hal/HalFrontlight.cpp	2	manager.setBrightness(lit ? lastBrightness : 0);
 LIGHT	lib/hal/HalFrontlight.cpp	1	return present() && BoardConfig::ACTIVE.frontlight.colorSelectGpio != BoardConfig::PIN_UNASSIGNED;
 LIGHT	lib/hal/HalFrontlight.cpp	1	void HalFrontlight::begin(const uint8_t brightness, const uint8_t warmth, const bool on) {
@@ -104,6 +111,7 @@ LIGHT	lib/hal/HalFrontlight.cpp	1	void HalFrontlight::setOn(const bool on) {
 LIGHT	lib/hal/HalFrontlight.cpp	1	void HalFrontlight::setWarmth(const uint8_t warmPercent) {
 LIGHT	lib/hal/HalFrontlight.cpp	1	void HalFrontlight::settleSwitchOn(const bool userAsked) {
 LIGHT	lib/hal/HalFrontlight.cpp	1	void HalFrontlight::update() {
+LIGHT	lib/hal/HalFrontlight.cpp	1	void HalFrontlight::updateRestore(const uint32_t firstPaintMs) {
 LIGHT	lib/hal/HalFrontlight.cpp	1	void darkBeforeRestart() { Frontlight.prepareForSleep(); }
 LIGHT	lib/hal/HalFrontlight.h	1	#define Frontlight HalFrontlight::getInstance()
 LIGHT	lib/hal/HalFrontlight.h	1	#include <FrontlightManager.h>
@@ -111,13 +119,21 @@ LIGHT	lib/hal/HalFrontlight.h	1	FrontlightManager manager;
 LIGHT	lib/hal/HalFrontlight.h	1	HalFrontlight() = default;
 LIGHT	lib/hal/HalFrontlight.h	1	bool noLightFound() const { return manager.load() == freeink::frontlight::Load::Absent; }
 LIGHT	lib/hal/HalFrontlight.h	1	class HalFrontlight {
+LIGHT	lib/hal/HalFrontlight.h	1	return FrontlightManager::migrateLegacyBrightness(percent, tenLevelSource);
 LIGHT	lib/hal/HalFrontlight.h	1	static HalFrontlight instance;
 LIGHT	lib/hal/HalFrontlight.h	1	static HalFrontlight& getInstance() { return instance; }
+LIGHT	lib/hal/HalFrontlight.h	1	static uint8_t brightnessStep() { return FrontlightManager::brightnessStep(); }
+LIGHT	lib/hal/HalFrontlight.h	1	static uint8_t normalizeBrightness(uint8_t percent) { return FrontlightManager::normalizeBrightness(percent); }
 LIGHT	lib/hal/HalFrontlight.h	1	void setBrightness(uint8_t percent);
 LIGHT	lib/hal/HalPowerManager.cpp	1	#include "HalFrontlight.h"
 LIGHT	lib/hal/HalPowerManager.cpp	1	#include <HalFrontlight.h>
 LIGHT	lib/hal/HalPowerManager.cpp	1	Frontlight.prepareForSleep();
 LIGHT	lib/hal/HalPowerManager.cpp	1	Frontlight.setOn(false);
+LIGHT	lib/hal/HalPowerManager.cpp	1	const bool lit = Frontlight.isOn() && Frontlight.brightness() > 0;
+LIGHT	lib/hal/HalPowerManager.cpp	1	const bool ready = !lit || (!Frontlight.switchOnPending() && !Frontlight.fault() && !Frontlight.startupBlocked());
+LIGHT	lib/hal/HalPowerManager.cpp	1	const uint16_t light = lit ? 1 + Frontlight.brightness() + (static_cast<uint16_t>(Frontlight.warmth()) << 7) : 0;
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	"Silkscreen frontlight needs a reduced legacy brightness range");
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	"Silkscreen frontlight startup bounds must precede its over-voltage trip");
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	#define FREEINK_CAP_WARMLIGHT \
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	#ifndef FREEINK_CAP_WARMLIGHT
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	(ACTIVE.frontlight.gpioWarm != PIN_UNASSIGNED || ACTIVE.frontlight.colorSelectGpio != PIN_UNASSIGNED)) ||
@@ -136,6 +152,9 @@ LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	NO_FRONTLIGHT, // no
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	NO_FRONTLIGHT, // no frontlight — stock reports "Frontlight hardware is disabled on this board"
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.loadProbePeriodMs * 10u <= SILKSCREEN.frontlight.loadProbeWindowMs,
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.loadProbePeriodMs * 5u <= SILKSCREEN.frontlight.blendConfirmWindowMs,
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.startupIdleMaxMv <= SILKSCREEN.frontlight.startupRiseMinMv &&
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.startupIdleMinMv < SILKSCREEN.frontlight.startupIdleMaxMv &&
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.startupRiseMinMv < SILKSCREEN.frontlight.monitorTripMv,
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	XteinkX4Pro, // ESP32-S3 sibling of the C3 X4: SSD1677 + GT911 touch + warm/cold frontlight
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	constexpr FrontlightConfig NO_FRONTLIGHT = {PIN_UNASSIGNED, 0, 0, true};
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	constexpr FrontlightConfig PAPER_MONO_FRONTLIGHT = {PIN_UNASSIGNED, 5000, 12, true, PIN_UNASSIGNED, true};
@@ -149,22 +168,29 @@ LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	static_assert(400000
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	static_assert(SILKSCREEN.frontlight.blendConfirmWindowMs == 0 ||
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	static_assert(SILKSCREEN.frontlight.colorBlendHz == 0 ||
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	static_assert(SILKSCREEN.frontlight.loadProbePeriodMs != 0 &&
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	static_assert(SILKSCREEN.frontlight.maximumLegacyPercent > 0 && SILKSCREEN.frontlight.maximumLegacyPercent < 100,
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	static_assert(SILKSCREEN.frontlight.railSafeV * 1000u < SILKSCREEN.frontlight.monitorTripMv,
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	static_assert(SILKSCREEN.frontlight.startupIdleMinMv > 0 &&
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	struct FrontlightConfig {
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	struct I2cFrontlightConfig {
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	{I2cFrontlightController::Lm3630a, 2, 1, 400000, 0x36, 12},
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	{I2cFrontlightController::PiccoDualLed, 7, 8, 400000, 0x38, PIN_UNASSIGNED}};
 LIGHT	sdk:libs/hardware/BoardConfig/library.json	1	"description": "FreeInk board hardware profiles: compile-time-selected pinout and capability descriptors (display, SD, input, touch, frontlight, audio) consumed by every 
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightBrightness.h	1	namespace freeink::frontlight {
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightBrightness.h	1	} // namespace freeink::frontlight
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightLoad.h	1	namespace frontlight {
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightLoad.h	1	} // namespace frontlight
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	#if FREEINK_CAP_WARMLIGHT
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	#include <FrontlightBrightness.h>
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	#include <FrontlightLoad.h>
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	#include <FrontlightStartup.h>
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	(BoardConfig::ACTIVE.frontlight.gpioWarm != BoardConfig::PIN_UNASSIGNED ||
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	BoardConfig::ACTIVE.frontlight.colorSelectGpio != BoardConfig::PIN_UNASSIGNED);
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	BoardConfig::ACTIVE.frontlight.viaPm1Pwm;
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	bool _lsParked = false; // park() has driven + held the frontlight pads LOW
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	bool confirmsWhileLit(const freeink::frontlight::ColourPlan& plan) const;
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	class FrontlightManager {
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	const auto& fl = BoardConfig::ACTIVE.frontlight;
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	freeink::frontlight::ColourPlan colourPlan() const;
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	freeink::frontlight::Load load() const {
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	freeink::frontlight::LoadRecord _loadRecord;
@@ -175,12 +201,19 @@ LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return B
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return BoardConfig::ACTIVE.frontlight.gpio != BoardConfig::PIN_UNASSIGNED ||
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return _litSinceReset[warm ? 1 : 0] && _loadRecord.string(warm) == freeink::frontlight::StringState::Present;
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return _loadRecord.string(warm) == freeink::frontlight::StringState::Missing;
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return _startupFault.load(std::memory_order_acquire) != freeink::frontlight::StartupFault::None;
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return false; // frontlight code not compiled in (FREEINK_CAP_FRONTLIGHT=0)
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return false; // no warm-channel board in this build (FREEINK_CAP_WARMLIGHT=0)
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return freeink::frontlight::Load::Unknown;
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return freeink::frontlight::migrateBrightnessDown(percent, (1u << fl.pwmResolutionBits) - 1u,
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return freeink::frontlight::normalizeBrightness(percent);
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	return freeink::frontlight::restoreAllowed(_loadRecord);
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	2	return present() && BoardConfig::hasColorTemperatureFrontlight();
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	std::atomic<freeink::frontlight::StartupFault> _startupFault{freeink::frontlight::StartupFault::None};
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	void failStartup(freeink::frontlight::StartupFault reason);
 LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightManager.h	1	void setBrightness(uint8_t percent);
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightStartup.h	1	namespace freeink::frontlight {
+LIGHT	sdk:libs/hardware/FrontlightManager/include/FrontlightStartup.h	1	} // namespace freeink::frontlight
 LIGHT	sdk:libs/hardware/FrontlightManager/library.json	1	"description": "FreeInk frontlight manager driven by BoardConfig::ACTIVE.frontlight. Inert on boards without a frontlight. Backends: LEDC PWM (single + warm/cool), M5PM1 
 LIGHT	sdk:libs/hardware/FrontlightManager/library.json	1	"keywords": "frontlight, backlight, pwm, ledc, i2c",
 LIGHT	sdk:libs/hardware/FrontlightManager/library.json	1	"name": "FrontlightManager",
@@ -209,11 +242,14 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("F
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "No %s string: the %s one is used until a cold boot", warm ? "cool" : "warm",
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "No front light answered the switch-on: dark until switched on again");
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "Picco frontlight wake failed");
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "Startup check failed: reason=%u samples=%u peak=%u mV; light off",
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "Startup check retry unavailable; light remains off until reset");
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "begin: LED monitor unavailable, light disabled");
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "begin: LEDC attach failed on gpio=%d, light disabled", fl.gpio);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "begin: no blend carrier on gpio=%d, warmth picks one string",
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_ERR("FrontlightMgr", "load probe: ADC busy for %u ms, the 100 ms monitor takes over",
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("FrontlightMgr", "LED rail down to %u V after %u ms: colour select free",
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("FrontlightMgr", "Startup idle LED rail: %u mV (sampled=%d)", static_cast<unsigned>(railMv), sampled);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("FrontlightMgr", "apply: brightness=%u level=%u totalDuty=%u coolDuty=%u warmDuty=%u lit=%d", _brightness,
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("FrontlightMgr", "begin: attached gpio=%d warm=%d ok=%d", fl.gpio, fl.gpioWarm, attachOk ? 1 : 0);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("FrontlightMgr", "begin: cleared any stale held pads");
@@ -222,8 +258,11 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("F
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("FrontlightMgr", "park: begun, driving pads LOW + hold");
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	LOG_INF("FrontlightMgr", "releaseOnWake: cleared pad holds (unconditional)");
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	RTC_NOINIT_ATTR freeink::frontlight::PackedRecord rtcLoadRecord;
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	_startupFault.store(freeink::frontlight::StartupFault::NoSamples, std::memory_order_release);
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	_startupFault.store(freeink::frontlight::StartupFault::None, std::memory_order_release);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	args.callback = &FrontlightManager::monitorTick;
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool FrontlightManager::blendsColour() const {
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool FrontlightManager::checkStartupIdle() {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool FrontlightManager::configureLm3630a() {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool FrontlightManager::configurePicco() {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool FrontlightManager::confirmsWhileLit(const freeink::frontlight::ColourPlan& plan) const {
@@ -236,8 +275,10 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool Front
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool FrontlightManager::waitRailSafe() {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool gatedPath(const BoardConfig::FrontlightConfig& fl) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	bool monitorConfigured(const BoardConfig::FrontlightConfig& fl) {
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	const auto verdict = freeink::frontlight::idleRailVerdict(sampled, railMv, fl.startupIdleMinMv, fl.startupIdleMaxMv);
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	const auto verdict = freeink::frontlight::riseVerdict(_probe.samples, _probe.peakLedMv, fl.startupRiseMinMv);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	6	const auto& cfg = BoardConfig::ACTIVE.i2cFrontlight;
-LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	20	const auto& fl = BoardConfig::ACTIVE.frontlight;
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	22	const auto& fl = BoardConfig::ACTIVE.frontlight;
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	const auto& i2c = BoardConfig::ACTIVE.i2cFrontlight;
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	const bool colourSelect = BoardConfig::ACTIVE.frontlight.colorSelectGpio != BoardConfig::PIN_UNASSIGNED;
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	const freeink::frontlight::ColourPlan plan = colourPlan();
@@ -255,6 +296,7 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (_begun
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (_blending) freeink::frontlight::noteInUseTrip(_loadRecord, !_warmSelected); // both were lit
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (_probe.blend) freeink::frontlight::noteLit(_loadRecord, !warm);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (freeink::frontlight::noteTripped(_loadRecord, colourSelect, warm, _probe.secondTry || _probe.blend)) {
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	if (verdict != freeink::frontlight::StartupFault::None) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	namespace rec = freeink::frontlight;
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	pm1FrontlightAttach(fl.pwmFrequency);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	pm1FrontlightWrite(_brightness);
@@ -263,6 +305,8 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	return fre
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	return freeink::frontlight::colourPlan(_loadRecord, colourSelect, _colourCarrier, _warmPercent,
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	setBrightness(0);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	static_cast<unsigned>(BoardConfig::ACTIVE.frontlight.railSafeV), static_cast<unsigned>(waitedMs));
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	totalDuty = freeink::frontlight::legacyDuty(_brightness, full);
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	totalDuty = freeink::frontlight::mappedDuty(percent, full, fl.maximumLegacyPercent);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	uint32_t darkLevel(const BoardConfig::FrontlightConfig& fl) { return fl.activeHigh ? 0u : 1u; }
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::abandonProbe() {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::apply() {
@@ -274,7 +318,9 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void Front
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::beginWindow(const uint32_t duty, const bool warm, const bool secondTry, const bool blend,
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::blendColour(const uint32_t full) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::checkMonitor() {
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::clearFault() {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::endProbe() {
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::failStartup(const freeink::frontlight::StartupFault reason) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::goDark(const uint32_t full) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::lightUp(const uint32_t duty, const uint32_t full, const bool warm, const bool secondTry,
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void FrontlightManager::markRailCharged() {
@@ -308,23 +354,34 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void pm1Fr
 LIGHT	sdk:libs/hardware/LedManager/include/LedManager.h	1	void setBrightness(uint8_t brightness);
 LIGHT	sdk:libs/hardware/LedManager/src/LedManager.cpp	1	void LedManager::setBrightness(uint8_t brightness) {
 LIGHT	sdk:libs/hardware/LedManager/src/LedManager.cpp	1	void LedManager::setBrightness(uint8_t brightness) { (void)brightness; }
-LIGHT	src/CrossPointSettings.cpp	1	return BoardConfig::isX4Pro() || (BoardConfig::isSilkscreen() && BoardConfig::hasPwmFrontlight());
+LIGHT	src/CrossPointSettings.cpp	1	#include <HalFrontlight.h>
+LIGHT	src/CrossPointSettings.cpp	1	bool CrossPointSettings::boardHasPowerDoubleClick() { return BoardConfig::isX4Pro() || keyFrontlightAvailable(); }
+LIGHT	src/CrossPointSettings.cpp	1	const int brightnessScale = doc["frontlightBrightnessScale"] | 0;
+LIGHT	src/CrossPointSettings.cpp	1	const uint8_t legacyBrightness = doc["frontlightBrightness"] | static_cast<uint8_t>(60);
+LIGHT	src/CrossPointSettings.cpp	1	const uint8_t loadedBrightness = frontlightBrightness;
+LIGHT	src/CrossPointSettings.cpp	1	doc["frontlightBrightnessScale"] = 2;
+LIGHT	src/CrossPointSettings.cpp	1	frontlightBrightness = HalFrontlight::migrateLegacyBrightness(legacyBrightness, brightnessScale == 1);
+LIGHT	src/CrossPointSettings.cpp	1	frontlightBrightness = HalFrontlight::normalizeBrightness(frontlightBrightness);
+LIGHT	src/CrossPointSettings.cpp	1	if (frontlightBrightness != loadedBrightness) needsResave = true;
+LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightBrightness = 100; // 1..100% spans the profile's reduced legacy range
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightBrightness = 60;
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightOn = 0;
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightRestoreOnWake = 1;
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightWarmth = 50; // 0 = cool .. 100 = warm
 LIGHT	src/CrossPointSettings.h	1	uint8_t homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::ToggleFrontlight);
-LIGHT	src/SettingsList.cpp	1	"frontlightBrightness"));
+LIGHT	src/MappedInputManager.cpp	1	homeAction = HomeButtonAction::ToggleFrontlight;
 LIGHT	src/SettingsList.cpp	1	"frontlightRestoreOnWake", StrId::STR_CAT_DISPLAY));
 LIGHT	src/SettingsList.cpp	1	#if FREEINK_CAP_WARMLIGHT
 LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn"));
 LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Toggle(StrId::STR_RESTORE_LIGHT_ON_WAKE, &CrossPointSettings::frontlightRestoreOnWake,
-LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::frontlightBrightness, {0, 100, 5},
+LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::frontlightBrightness,
 LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::frontlightWarmth, {0, 100, 5}, "frontlightWarmth"));
+LIGHT	src/SettingsList.cpp	1	{0, 100, static_cast<uint8_t>(BoardConfig::isSilkscreen() ? 1 : 5)}, "frontlightBrightness"));
 LIGHT	src/SettingsList.h	1	#include <HalFrontlight.h>
 LIGHT	src/SettingsList.h	1	if (!BoardConfig::hasHomeKey() && keyFrontlightAvailable()) {
+LIGHT	src/SettingsList.h	1	if (!keyFrontlightAvailable()) ++options.count;
 LIGHT	src/SettingsList.h	1	if (keyFrontlightAvailable()) {
-LIGHT	src/SettingsList.h	1	if (value == CrossPointSettings::TOGGLE_FRONTLIGHT) return keyFrontlightAvailable();
+LIGHT	src/SettingsList.h	1	if (value == CrossPointSettings::PWR_FRONTLIGHT) return keyFrontlightAvailable();
 LIGHT	src/SettingsList.h	1	inline bool keyFrontlightAvailable() {
 LIGHT	src/SettingsList.h	1	inline int shortPowerButtonToggleFrontlightIndex() {
 LIGHT	src/SettingsList.h	1	return !BoardConfig::hasHomeKey() && keyFrontlightAvailable();
@@ -365,7 +422,7 @@ LIGHT	src/activities/settings/SettingsActivity.cpp	1	if (auto activity = makeUni
 LIGHT	src/activities/settings/SettingsActivity.h	1	FrontlightPanel,
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	#include "FrontlightPanelActivity.h"
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	#include <HalFrontlight.h>
-LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	(lightOnChanged && SETTINGS.frontlightOn != (lightOn ? 1 : 0));
+LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	(saveLightOn && SETTINGS.frontlightOn != (lightOn ? 1 : 0));
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	: Activity("FrontlightPanel", renderer, mappedInput), UiAppHost(renderer) {}
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	Frontlight.setBrightness(brightness);
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	Frontlight.setBrightness(self->brightness);
@@ -374,6 +431,7 @@ LIGHT	src/activities/util/FrontlightPanelActivity.cpp	2	Frontlight.setOn(true);
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	Frontlight.setWarmth(self->warmth);
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	Frontlight.setWarmth(warmth);
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	FrontlightPanelActivity::FrontlightPanelActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	HalFrontlight::normalizeBrightness(std::max(MIN_BRIGHTNESS, percentFromPermille(event.dragPermille)));
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	SETTINGS.frontlightBrightness = brightness;
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	SETTINGS.frontlightWarmth = warmth;
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	app.on(ACTION_BRIGHTNESS, &FrontlightPanelActivity::onBrightnessEvent, this);
@@ -387,8 +445,10 @@ LIGHT	src/activities/util/FrontlightPanelActivity.cpp	2	auto* self = static_cast
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	awaitingSwitchOnResult = Frontlight.switchOnPending();
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	bool FrontlightPanelActivity::handleHomeGesture() {
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	bool FrontlightPanelActivity::warmthLocked() const {
+LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	brightness = HalFrontlight::normalizeBrightness(static_cast<uint8_t>(next));
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	brightness = std::max(MIN_BRIGHTNESS, Frontlight.brightness());
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	const bool changed = SETTINGS.frontlightBrightness != brightness || SETTINGS.frontlightWarmth != warmth ||
+LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	const bool saveLightOn = lightOnChanged && !Frontlight.startupBlocked();
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	const char* FrontlightPanelActivity::singleStringNote() {
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	fui::TextStyle FrontlightPanelActivity::noteStyle(const fui::ThemeTokens& tokens) {
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	2	if (!Frontlight.present()) return;
@@ -402,7 +462,7 @@ LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	if (Frontlight.stringMis
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	if (Frontlight.stringMissing(true)) return tr(STR_FRONTLIGHT_COOL_ONLY);
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	if (Frontlight.takeNoLightNotice()) {
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	if (lightOn != Frontlight.isOn()) {
-LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	if (lightOnChanged) SETTINGS.frontlightOn = lightOn ? 1 : 0;
+LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	if (saveLightOn) SETTINGS.frontlightOn = lightOn ? 1 : 0;
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	2	if (warmthLocked()) warmth = Frontlight.stringMissing(true) ? 0 : 100;
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	int FrontlightPanelActivity::computePanelBottom() const {
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	int16_t FrontlightPanelActivity::noteHeight(const fui::DrawTarget& target, const fui::ThemeTokens& tokens,
@@ -440,11 +500,13 @@ LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	void FrontlightPanelActi
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	void FrontlightPanelActivity::toggleLight() {
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	warmth = Frontlight.warmth();
 LIGHT	src/activities/util/FrontlightPanelActivity.cpp	1	} else if (Frontlight.isOn()) {
+LIGHT	src/activities/util/FrontlightPanelActivity.h	1	#include <HalFrontlight.h>
+LIGHT	src/activities/util/FrontlightPanelActivity.h	1	bool levelSwitchesOn() const { return !noLightNote && !Frontlight.startupBlocked(); }
 LIGHT	src/activities/util/FrontlightPanelActivity.h	1	bool showsFrontlightNotice() const override { return true; }
 LIGHT	src/activities/util/FrontlightPanelActivity.h	1	class FrontlightPanelActivity final : public Activity, private UiAppHost {
 LIGHT	src/activities/util/FrontlightPanelActivity.h	1	explicit FrontlightPanelActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 LIGHT	src/main.cpp	1	#include <HalFrontlight.h>
-LIGHT	src/main.cpp	1	: (SETTINGS.frontlightOn != 0 && SETTINGS.frontlightRestoreOnWake != 0);
+LIGHT	src/main.cpp	1	: (SETTINGS.frontlightOn != 0 && SETTINGS.frontlightRestoreOnWake != 0));
 LIGHT	src/main.cpp	1	Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, /*on=*/false);
 LIGHT	src/main.cpp	1	Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, restoreLightOn);
 LIGHT	src/main.cpp	1	Frontlight.prepareForSleep();
@@ -452,12 +514,14 @@ LIGHT	src/main.cpp	2	Frontlight.setOn(false);
 LIGHT	src/main.cpp	1	Frontlight.setOn(lightOn);
 LIGHT	src/main.cpp	1	Frontlight.setOn(on);
 LIGHT	src/main.cpp	1	Frontlight.update();
+LIGHT	src/main.cpp	1	Frontlight.updateRestore(display.firstPaintMs());
 LIGHT	src/main.cpp	1	LOG_INF("LIGHT", "Frontlight toggled %s", lightOn ? "on" : "off");
 LIGHT	src/main.cpp	2	SETTINGS.frontlightOn = 0;
 LIGHT	src/main.cpp	1	SETTINGS.frontlightOn = lightOn ? 1 : 0;
 LIGHT	src/main.cpp	1	SETTINGS.frontlightOn = on ? 1 : 0;
 LIGHT	src/main.cpp	1	SETTINGS.frontlightWarmth = warmth;
 LIGHT	src/main.cpp	1	const bool lightOn = !Frontlight.isOn();
+LIGHT	src/main.cpp	1	freeink::frontlight::restoreEligible(esp_reset_reason() == ESP_RST_DEEPSLEEP, esp_reset_reason() == ESP_RST_SW,
 LIGHT	src/main.cpp	1	handleFrontlightNotices();
 LIGHT	src/main.cpp	2	handleFrontlightTrip();
 LIGHT	src/main.cpp	1	if (!Frontlight.fault() || Frontlight.switchOnPending()) return false;
@@ -469,6 +533,7 @@ LIGHT	src/main.cpp	1	if (Frontlight.present()) cfg |= 1U << 3;
 LIGHT	src/main.cpp	1	if (Frontlight.stringMissing(false) && warmth < 50) warmth = 100;
 LIGHT	src/main.cpp	1	if (Frontlight.stringMissing(true) && warmth >= 50) warmth = 0;
 LIGHT	src/main.cpp	1	if (Frontlight.takeRestoreNoLightNotice()) noticeDue = true;
+LIGHT	src/main.cpp	1	if (Frontlight.takeStartupNotice()) startupNoticeDue = true;
 LIGHT	src/main.cpp	2	if (SETTINGS.frontlightOn != 0) {
 LIGHT	src/main.cpp	1	if (SETTINGS.frontlightRestoreOnWake != 0) cfg |= 1U << 0;
 LIGHT	src/main.cpp	1	if (handleFrontlightTrip()) noticeDue = true;
@@ -482,12 +547,15 @@ LIGHT	src/main.cpp	1	silentRebootPayload = Frontlight.isOn() ? SILENT_REBOOT_LIG
 LIGHT	src/main.cpp	1	static bool handleFrontlightTrip() {
 LIGHT	src/main.cpp	1	static void handleFrontlightNotices() {
 LIGHT	src/main.cpp	1	static void showFrontlightNotFound() {
-LIGHT	src/main.cpp	2	toggleFrontlight();
+LIGHT	src/main.cpp	1	toggleFrontlight();
 LIGHT	src/main.cpp	1	uint8_t warmth = SETTINGS.frontlightWarmth;
 LIGHT	src/main.cpp	1	void toggleFrontlight() {
+LIGHT	src/network/CrossPointWebServer.cpp	1	#include <HalFrontlight.h>
+LIGHT	src/network/CrossPointWebServer.cpp	1	? HalFrontlight::normalizeBrightness(static_cast<uint8_t>(val))
+LIGHT	src/network/CrossPointWebServer.cpp	1	SETTINGS.*(s.valuePtr) = s.valuePtr == &CrossPointSettings::frontlightBrightness
 LIGHT	src/network/CrossPointWebServer.cpp	1	const int toggleIndex = shortPowerButtonToggleFrontlightIndex();
 LIGHT	src/network/CrossPointWebServer.cpp	1	if (toggleIndex >= 0) doc["toggleFrontlightIndex"] = toggleIndex;
-LIGHT	src/network/html/SettingsPage.html	1	const toggleIndex = shortPwrSetting ? shortPwrSetting.toggleFrontlightIndex : undefined;
+LIGHT	src/network/html/SettingsPage.html	1	const toggleIndex = findSetting('shortPwrBtn')?.toggleFrontlightIndex;
 LIGHT	src/util/HomeButtonInput.h	1	ToggleFrontlight,
 LIGHT	src/util/RenderWatchdog.cpp	1	const BoardConfig::FrontlightConfig& fl = BoardConfig::ACTIVE.frontlight;
 NET	lib/Epub/ContentProtection.cpp	1	if (!manifest.setup() || !ZipFile(epubPath).readFileToStream("META-INF/encryption.xml", manifest, 512) ||
@@ -675,7 +743,7 @@ PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	pinMode(fl.
 PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	pinMode(gpio, OUTPUT);
 PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	pinMode(i2c.enable, OUTPUT);
 PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	pinMode(pin, OUTPUT);
-PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	3	pinMv = analogReadMilliVolts(fl.monitorAdc);
+PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	4	pinMv = analogReadMilliVolts(fl.monitorAdc);
 PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void writeChannel(int8_t /*gpio*/, uint8_t ch, uint32_t duty) { ledcWrite(ch, duty); }
 PINS	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	void writeChannel(int8_t gpio, uint8_t /*ch*/, uint32_t duty) { ledcWrite(gpio, duty); }
 PINS	sdk:libs/hardware/HapticManager/src/HapticManager.cpp	1	!ledcWrite(s.config.gpio, duty(s, s.stepIntensity))) {
@@ -855,8 +923,9 @@ RADIO	sdk:libs/network/NearbyTransfer/src/NearbyTransfer.cpp	1	return esp_wifi_g
 RADIO	sdk:libs/network/NearbyTransfer/src/NearbyTransfer.cpp	1	void onReceive(const esp_now_recv_info_t* info, const uint8_t* data, int length) {
 RADIO	src/activities/CatalogActivity.cpp	1	WiFi.disconnect(false);
 RADIO	src/activities/network/CalibreConnectActivity.cpp	1	WiFi.disconnect(false);
-RADIO	src/activities/network/CrossPointWebServerActivity.cpp	1	WiFi.disconnect(false);
+RADIO	src/activities/network/CrossPointWebServerActivity.cpp	2	WiFi.disconnect(false);
 RADIO	src/activities/network/CrossPointWebServerActivity.cpp	1	WiFi.mode(WIFI_AP);
+RADIO	src/activities/network/CrossPointWebServerActivity.cpp	1	WiFi.mode(WIFI_OFF);
 RADIO	src/activities/network/CrossPointWebServerActivity.cpp	1	WiFi.mode(WIFI_STA);
 RADIO	src/activities/network/CrossPointWebServerActivity.cpp	1	WiFi.softAPdisconnect(true);
 RADIO	src/activities/network/CrossPointWebServerActivity.cpp	1	apStarted = WiFi.softAP(AP_SSID, AP_PASSWORD, AP_CHANNEL, false, AP_MAX_CONNECTIONS);
@@ -1091,7 +1160,7 @@ TOUCH	src/activities/network/WifiSelectionActivity.cpp	1	if (event.longPress) {
 TOUCH	src/activities/network/WifiSelectionActivity.cpp	1	if (mappedInput.hasTouch()) {
 TOUCH	src/activities/network/WifiSelectionActivity.cpp	1	if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
 TOUCH	src/activities/network/WifiSelectionActivity.cpp	1	props.inputMask = fui::InputTouch | fui::InputLongPress;
-TOUCH	src/activities/plugins/PluginCatalogActivity.cpp	1	: CatalogActivity("PluginCatalog", renderer, mappedInput, /*wantsTouchLongPress=*/true),
+TOUCH	src/activities/plugins/PluginCatalogActivity.cpp	1	: CatalogActivity("PluginCatalog", renderer, mappedInput, /*wantsTouchLongPress=*/true), rootMode(rootMode) {}
 TOUCH	src/activities/plugins/PluginCatalogActivity.cpp	1	mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, PLUGIN_UNINSTALL_HOLD_MS)) {
 TOUCH	src/activities/plugins/PluginCatalogActivity.cpp	1	props.inputMask = state == State::PLUGIN_PICKER ? static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress)
 TOUCH	src/activities/plugins/PluginCatalogActivity.cpp	1	void PluginCatalogActivity::onRowLongPress(const int index) {
@@ -1147,7 +1216,6 @@ TOUCH	src/activities/reader/EpubReaderClippingListActivity.cpp	1	if (mappedInput
 TOUCH	src/activities/reader/EpubReaderClippingListActivity.cpp	1	props.inputMask = fui::InputTouch | fui::InputLongPress;
 TOUCH	src/activities/reader/EpubReaderClippingListActivity.cpp	1	void EpubReaderClippingListActivity::onRowLongPress(const int index) {
 TOUCH	src/activities/reader/EpubReaderClippingListActivity.h	1	void onRowLongPress(int index) override;
-TOUCH	src/activities/reader/EpubReaderFootnoteSelectActivity.cpp	1	(pwr == CrossPointSettings::SHORT_PWRBTN::PWR_CONFIRM && mappedInput.hasTouch()));
 TOUCH	src/activities/reader/EpubReaderMenuActivity.cpp	1	bool EpubReaderMenuActivity::handleHomeGesture() {
 TOUCH	src/activities/reader/EpubReaderMenuActivity.h	1	bool handleHomeGesture() override;
 TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	const auto swipe = mappedInput.wasSwipe();
@@ -1189,7 +1257,13 @@ TOUCH	src/activities/settings/BleSettingsActivity.cpp	1	props.inputMask = fui::I
 TOUCH	src/activities/settings/BleSettingsActivity.cpp	1	void BleSettingsActivity::onRowLongPress(const int index) {
 TOUCH	src/activities/settings/BleSettingsActivity.h	1	void onRowLongPress(int index) override;
 TOUCH	src/activities/settings/FontDownloadActivity.cpp	1	if (mappedInput.wasHomeGesture()) {
+TOUCH	src/activities/settings/SettingsActivity.cpp	1	const bool menu = setting.key && std::strcmp(setting.key, "longPressMenuFunction") == 0;
+TOUCH	src/activities/settings/SettingsActivity.cpp	1	const bool shared = field == &CrossPointSettings::longPressButtonBehavior;
+TOUCH	src/activities/settings/SettingsActivity.cpp	1	field == &CrossPointSettings::previousPageGesture || field == &CrossPointSettings::showReaderMenu;
+TOUCH	src/activities/settings/SettingsActivity.cpp	1	for (const char* key : {"longPressButtonBehavior", "longPressMenuFunction"}) {
+TOUCH	src/activities/settings/SettingsActivity.cpp	1	if (section == SettingsSection::Controls && setting.valuePtr == &CrossPointSettings::longPressButtonBehavior) {
 TOUCH	src/activities/settings/SettingsActivity.cpp	1	props.labelText = mappedInput.hasTouch() ? screen.theme().bodyText : screen.theme().smallText;
+TOUCH	src/activities/settings/SettingsActivity.cpp	1	return field == &CrossPointSettings::touchReaderControls || field == &CrossPointSettings::pageTurnGesture ||
 TOUCH	src/activities/settings/SettingsListActivity.cpp	1	const int16_t paddingY = mappedInput.hasTouch() ? theme.listTouchRowPaddingY : theme.listRowPaddingY;
 TOUCH	src/activities/util/BmpViewerActivity.cpp	1	const auto swipe = mappedInput.wasSwipe();
 TOUCH	src/activities/util/BmpViewerActivity.cpp	1	if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenLongPress(touchX, touchY)) {
@@ -1211,6 +1285,9 @@ TOUCH	src/activities/util/KeyboardEntryActivity.cpp	1	if (longPress) {
 TOUCH	src/activities/util/KeyboardEntryActivity.cpp	1	props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);
 TOUCH	src/activities/util/KeyboardEntryActivity.h	1	bool activateValue(int16_t value, bool longPress);
 TOUCH	src/components/CatalogScreens.cpp	1	if (gpio.hasTouch()) {
+TOUCH	src/components/OptionPopup.h	1	const auto swipe = input.wasSwipe();
+TOUCH	src/components/OptionPopup.h	1	if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+TOUCH	src/components/OptionPopup.h	1	pendingScroll.fetch_add(swipe == MappedInputManager::SwipeDir::Up ? rows : -rows);
 TOUCH	src/components/UIThemeTokens.h	1	if (!BoardConfig::hasTouch()) tokens.listMinRowHeight = static_cast<int16_t>(metrics.listRowHeight);
 TOUCH	src/components/UiAppHelpers.h	1	const bool withLongPress = false) {
 TOUCH	src/components/UiAppHelpers.h	1	freeink::ui::GfxRendererTarget target(renderer, BoardConfig::hasTouch());
@@ -1272,6 +1349,8 @@ WAKE	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.h	1	template <esp_pm_lock_ha
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Ed2208M5Driver.cpp	3	if (turnOff) deepSleep(bus);
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Ed2208M5Driver.cpp	1	void Ed2208M5Driver::deepSleep(EpdBus& bus) { powerOff(bus); }
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Ed2208M5Driver.h	1	void deepSleep(EpdBus& bus) override;
+WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Gdey075t7Driver.cpp	1	void Gdey075t7Driver::deepSleep(EpdBus& bus) {
+WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Gdey075t7Driver.h	1	void deepSleep(EpdBus& bus) override;
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/It8951Driver.cpp	1	gpio_hold_dis(static_cast<gpio_num_t>(_pwrEn));
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/It8951Driver.cpp	1	void It8951Driver::deepSleep(EpdBus& bus) {
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/It8951Driver.h	1	void deepSleep(EpdBus& bus) override;
@@ -1308,6 +1387,8 @@ WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_hold_dis(static_
 WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_hold_en(g);
 WAKE	sdk:libs/hardware/BoardConfig/include/SharedI2c.h	1	gpio_hold_dis(static_cast<gpio_num_t>(s.i2cScl));
 WAKE	sdk:libs/hardware/BoardConfig/include/SharedI2c.h	1	gpio_hold_dis(static_cast<gpio_num_t>(s.i2cSda));
+WAKE	sdk:libs/hardware/FrontlightManager/include/FrontlightStartup.h	1	constexpr bool restoreEligible(const bool deepSleep, const bool softwareReset, const bool validSilentRestart) {
+WAKE	sdk:libs/hardware/FrontlightManager/include/FrontlightStartup.h	1	return deepSleep || (softwareReset && validSilentRestart);
 WAKE	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	#include <driver/gpio.h> // gpio_hold_en/dis in prepareForDeepSleep()/begin()
 WAKE	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	#include <esp_private/esp_sleep_internal.h>
 WAKE	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	esp_sleep_sub_mode_config(ESP_SLEEP_DIG_USE_RC_FAST_MODE, false);
@@ -1382,5 +1463,5 @@ WAKE	src/main.cpp	1	if (deepSleepInProgress) return; // sleeping supersedes the 
 WAKE	src/main.cpp	1	if (deepSleepInProgress) return; // sleeping supersedes the storage handoff reboot
 WAKE	src/main.cpp	6	powerManager.startDeepSleep(gpio);
 WAKE	src/main.cpp	1	powerManager.startDeepSleep(gpio, wakeOnHeldButton);
-WAKE	src/main.cpp	3	powerManager.startDeepSleepMinimal(gpio);
+WAKE	src/main.cpp	2	powerManager.startDeepSleepMinimal(gpio);
 WAKE	src/main.cpp	1	static bool deepSleepInProgress = false;

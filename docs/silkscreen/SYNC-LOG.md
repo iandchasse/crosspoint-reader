@@ -109,3 +109,17 @@ The procedure is [UPSTREAM-SYNC.md](UPSTREAM-SYNC.md); older, hand-written recor
 - Initial CrossInk battery-log build stopped at 296.12s: an extra begin(seamless) argument introduced during conflict resolution did not match the SDK. Restored begin(); seamless wake policy remains in the HAL. Warm retry used the existing cache.
 - Successful PIO build total: 6349.51s; initial failed attempt: 296.12s. All six flash folders frozen and hash-checked. Existing battery, frontlight, refresh and RTC fixes remain uncommitted. No push or flash.
 - Reviewed: Censuses read. Preserve real Silkscreen profiles beside upstream legacy-profile naming; retain cutoff/awake limits, key controls, refresh toggle, delayed/capped frontlight, battery estimator/redraw and RTC fixes. Picco power/estimator paths stay device-gated; Silkscreen avoids early frontlight initialization and duplicate panel probing. Shared SDK contains both required app pins; later unpinned main changes excluded. All six builds passed. Existing fixes remain uncommitted; no publication or flashing.
+
+## 2026-11-12  SDK +14 (e88ebd5), CrossPoint +24 (upstream/develop 20c08611)
+
+- Merged: SDK +14 (e88ebd5), CrossPoint +24 (upstream/develop 20c08611). Total 3m39s; census items: 97.
+- Reviewed: Read both censuses. CrossInk +34 through 959e3d15. Both apps share SDK ccd7e91, including the FreeInk main keypad API needed by CrossInk. CrossInk uses its display compatibility paths with the shared SDK. Preserved frontlight controls and safeguards, cutoff and battery redraw policy, the SSD1677 refresh toggle, and the RTC fix.
+- App and SDK host checks passed, with two documented CrossPoint skips on Windows. Sleep/wake, watchdog, panel identity and OTA slot checks passed for their applicable targets.
+- crosspoint-reader/silkscreen-batlog: PIO 289.05s, exit=0 flash=5421758 ram=114108 warnings=0
+- crosspoint-reader/silkscreen: PIO 287.84s, exit=0 flash=5456118 ram=112572 warnings=0
+- crosspoint-reader/silkscreen-368: PIO 288.55s, exit=0 flash=5440574 ram=112404 warnings=0
+- crosspoint-reader/silkscreen-750-experimental: PIO 287.01s, exit=0 flash=5412823 ram=112164 warnings=0
+- crossink/silkscreen-batlog: PIO 295.42s, exit=0 flash=5764381 ram=130152 warnings=4
+- crossink/silkscreen: PIO 785.74s, exit=0 flash=5754485 ram=128576 warnings=7
+- crossink/silkscreen-368: PIO 784.32s, exit=0 flash=5625909 ram=124816 warnings=7
+- Successful PIO builds took 3017.93s in total. Froze and verified all seven flash folders and their manifests. Device testing remains pending.
