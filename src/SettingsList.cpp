@@ -51,12 +51,13 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          "refreshFrequency", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme, homeThemeValues(), "uiTheme",
                          StrId::STR_CAT_DISPLAY));
-  // The fading fix goes with a touch panel unless the board keeps its keys with touch
-  // (Silkscreen): decided by the board, not by a probe that may miss an optional touch
-  // tail, so a board that keeps its keys shows it either way.
-  if (BoardConfig::hasFrontButtons())
-    emit(SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
-                             StrId::STR_CAT_DISPLAY));
+  if (BoardConfig::hasFrontButtons()) {
+    auto fadingFix = SettingInfo::Toggle(StrId::STR_SUNLIGHT_FADING_FIX, &CrossPointSettings::fadingFix, "fadingFix",
+                                         StrId::STR_CAT_DISPLAY);
+    // Keep it persisted, but do not offer it where the renderer ignores it.
+    if (!CrossPointSettings::fadingFixSupported()) fadingFix.withWebHidden();
+    emit(fadingFix);
+  }
 #if FREEINK_CAP_FRONTLIGHT
   emit(SettingInfo::Toggle(StrId::STR_RESTORE_LIGHT_ON_WAKE, &CrossPointSettings::frontlightRestoreOnWake,
                            "frontlightRestoreOnWake", StrId::STR_CAT_DISPLAY));
@@ -186,7 +187,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   // List positions map to LONG_PRESS_MENU_FUNCTION values (longPressMenuValues()), so
   // CrossPointSettings saves and loads this one itself.
   emit(buildLongPressMenuSetting());
-  if (CrossPointSettings::boardHasPowerDoubleClick()) emit(buildDoublePowerButtonSetting());
+  if (CrossPointSettings::hasPowerDoubleClick()) emit(buildDoublePowerButtonSetting());
   emit(buildShortPowerButtonSetting());
   // Always persisted; isHiddenOnDevice() hides it when the IMU probe fails.
   emit(SettingInfo::Enum(StrId::STR_TILT_PAGE_TURN, &CrossPointSettings::tiltPageTurn,
@@ -218,6 +219,8 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                            "showFileExtensions", StrId::STR_CAT_SYSTEM));
   emit(SettingInfo::Toggle(StrId::STR_LIBRARY_USE_METADATA, &CrossPointSettings::libraryUseMetadata,
                            "libraryUseMetadata", StrId::STR_CAT_SYSTEM));
+  emit(SettingInfo::Toggle(StrId::STR_LIBRARY_RECENT_OPENED_ONLY, &CrossPointSettings::libraryRecentOpenedOnly,
+                           "libraryRecentOpenedOnly", StrId::STR_CAT_SYSTEM));
   emit(SettingInfo::Toggle(StrId::STR_REMOVE_READ_FROM_RECENTS, &CrossPointSettings::removeReadBooksFromRecents,
                            "removeReadBooksFromRecents", StrId::STR_CAT_SYSTEM));
   emit(SettingInfo::Toggle(StrId::STR_MOVE_FINISHED_TO_READ, &CrossPointSettings::moveFinishedToReadFolder,

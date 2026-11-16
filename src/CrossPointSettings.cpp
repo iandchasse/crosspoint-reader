@@ -66,10 +66,9 @@ uint8_t CrossPointSettings::sleepTimeoutEnumToMinutes(const uint8_t legacyValue)
   }
 }
 
-bool CrossPointSettings::boardHasPowerDoubleClick() { return BoardConfig::isX4Pro() || keyFrontlightAvailable(); }
-
 bool CrossPointSettings::powerDoubleClickEnabled() const {
-  return boardHasPowerDoubleClick() && doublePwrBtn != IGNORE && shortPwrBtn != PWR_FRONTLIGHT;
+  return hasPowerDoubleClick() && doublePwrBtn != IGNORE && shortPwrBtn != PWR_FRONTLIGHT &&
+         (doublePwrBtn != PWR_FRONTLIGHT || keyFrontlightAvailable() || Frontlight.present());
 }
 
 void CrossPointSettings::toJson(JsonDocument& doc) const {
@@ -275,14 +274,15 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   // Font family — uses dynamic getter/setter in SettingsList so the generic loop skips it.
   const uint8_t storedFontFamily = doc["fontFamily"] | STORED_NOTOSANS;
   fontFamily = NOTOSANS;
-  // Keep the saved action IDs and migrate the old double-click light toggle.
+  // These controls use board-specific display indices. Keep persisted action IDs stable.
   const uint8_t storedLongPress = doc["longPressMenuFunction"] | static_cast<uint8_t>(LP_MENU_DISABLED);
   longPressMenuFunction = longPressMenuValueAccepted(storedLongPress) ? storedLongPress : LP_MENU_DISABLED;
   const uint8_t storedShortPwr = doc["shortPwrBtn"] | static_cast<uint8_t>(IGNORE);
   shortPwrBtn = shortPowerButtonValueAccepted(storedShortPwr) ? storedShortPwr : IGNORE;
-  doublePwrBtn =
-      clamp(doc["doublePwrBtn"] | (uint8_t)((doc["doubleClickPwrLight"] | (uint8_t)1) ? PWR_FRONTLIGHT : IGNORE),
-            (uint8_t)SHORT_PWRBTN_COUNT, (uint8_t)PWR_FRONTLIGHT);
+  const uint8_t legacyDoublePwrBtn = doc["doubleClickPwrLight"].isNull()         ? defaultDoublePwrBtn()
+                                     : (doc["doubleClickPwrLight"] | (uint8_t)1) ? (uint8_t)PWR_FRONTLIGHT
+                                                                                 : (uint8_t)IGNORE;
+  doublePwrBtn = clamp(doc["doublePwrBtn"] | legacyDoublePwrBtn, (uint8_t)SHORT_PWRBTN_COUNT, defaultDoublePwrBtn());
   if (BoardConfig::hasHomeKey() && doc["homeButtonLongPressAction"].isNull() &&
       !doc["longPressMenuFunction"].isNull()) {
     static constexpr HomeButtonAction LEGACY[] = {HomeButtonAction::Sync,       HomeButtonAction::Ignore,

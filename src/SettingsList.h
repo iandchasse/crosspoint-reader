@@ -270,11 +270,9 @@ inline ButtonSettingOptions shortPowerButtonOptions() {
   } else {
     options.entries[options.count++] = {StrId::STR_SAVE_CLIPPING, CrossPointSettings::CREATE_CLIPPING};
   }
-  // Touch boards without a home key have no button for these shortcuts. Silkscreen keeps its keys
-  // with touch (hasFrontButtons(): upstream's boards answer !hasTouch(), so nothing else changes), and
-  // its power double-click defers every short-click action, which these (acted on at the release in
-  // MappedInputManager::update()) do not wait for.
-  if (BoardConfig::hasTouch() && !BoardConfig::hasHomeKey() && !BoardConfig::hasFrontButtons()) {
+  // Silkscreen keeps its front buttons when touch is fitted. The EEGO A4 also offers these on power.
+  if (BoardConfig::hasTouch() &&
+      (BoardConfig::isEegoA4() || (!BoardConfig::hasHomeKey() && !BoardConfig::hasFrontButtons()))) {
     options.entries[options.count++] = {StrId::STR_BOOKMARK_OPTION, CrossPointSettings::PWR_BOOKMARK};
     options.entries[options.count++] = {StrId::STR_KOSYNC, CrossPointSettings::PWR_SYNC};
     options.entries[options.count++] = {StrId::STR_READER_MENU, CrossPointSettings::PWR_READER_MENU};
@@ -334,9 +332,11 @@ inline SettingInfo buildShortPowerButtonSetting() {
 
 inline ButtonSettingOptions doublePowerButtonOptions() {
   auto options = shortPowerButtonOptions();
-  // Silkscreen already has the frontlight as its last short-click option.
-  if (!keyFrontlightAvailable()) ++options.count;
-  options.entries[options.count - 1] = {StrId::STR_FRONTLIGHT, CrossPointSettings::PWR_FRONTLIGHT};
+  if (keyFrontlightAvailable()) {
+    options.entries[options.count - 1].label = StrId::STR_FRONTLIGHT;
+  } else if (Frontlight.present()) {
+    options.entries[options.count++] = {StrId::STR_FRONTLIGHT, CrossPointSettings::PWR_FRONTLIGHT};
+  }
   return options;
 }
 

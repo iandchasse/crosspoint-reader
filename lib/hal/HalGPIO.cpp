@@ -206,6 +206,12 @@ bool HalGPIO::rawInputActive() {
 #endif
   // One sample per ladder using the decoder's released rule.
   if (BoardConfig::hasAdcLadders()) return inputMgr.adcLadderContact();
+  const int8_t pins[] = {BoardConfig::ACTIVE.input.back, BoardConfig::ACTIVE.input.confirm,
+                         BoardConfig::ACTIVE.input.left, BoardConfig::ACTIVE.input.right,
+                         BoardConfig::ACTIVE.input.up,   BoardConfig::ACTIVE.input.down};
+  for (const int8_t pin : pins) {
+    if (pin >= 0 && digitalRead(pin) == LOW) return true;
+  }
   InputManager::ButtonAdcSample g1{}, g2{};
   inputMgr.readButtonAdc(g1, g2);
   // ADC ladders idle at the full-scale rail (~4095); Xteink button bands sit below 3900. A decoded key also
