@@ -308,13 +308,13 @@ inline std::vector<StrId> buildShortPowerButtonValues() {
 inline uint8_t shortPowerButtonDisplayValue() {
   const auto options = shortPowerButtonOptions();
   const int index = buttonSettingIndex(options, SETTINGS.shortPwrBtn);
-  return index >= 0 ? static_cast<uint8_t>(index) : CrossPointSettings::IGNORE;
+  return index >= 0 ? static_cast<uint8_t>(index) : static_cast<uint8_t>(CrossPointSettings::IGNORE);
 }
 
 inline void setShortPowerButtonFromDisplayValue(const uint8_t displayValue) {
   const auto options = shortPowerButtonOptions();
-  SETTINGS.shortPwrBtn =
-      displayValue < options.count ? options.entries[displayValue].value : CrossPointSettings::IGNORE;
+  SETTINGS.shortPwrBtn = displayValue < options.count ? options.entries[displayValue].value
+                                                      : static_cast<uint8_t>(CrossPointSettings::IGNORE);
 }
 
 // Where Toggle Frontlight sits in this board's list, or -1 where it is not offered. The web
@@ -350,11 +350,12 @@ inline SettingInfo buildDoublePowerButtonSetting() {
       []() -> uint8_t {
         const auto options = doublePowerButtonOptions();
         const int index = buttonSettingIndex(options, SETTINGS.doublePwrBtn);
-        return index >= 0 ? static_cast<uint8_t>(index) : CrossPointSettings::IGNORE;
+        return index >= 0 ? static_cast<uint8_t>(index) : static_cast<uint8_t>(CrossPointSettings::IGNORE);
       },
       [](uint8_t value) {
         const auto options = doublePowerButtonOptions();
-        SETTINGS.doublePwrBtn = value < options.count ? options.entries[value].value : CrossPointSettings::IGNORE;
+        SETTINGS.doublePwrBtn =
+            value < options.count ? options.entries[value].value : static_cast<uint8_t>(CrossPointSettings::IGNORE);
       },
       "doublePwrBtn", StrId::STR_CAT_CONTROLS);
 }

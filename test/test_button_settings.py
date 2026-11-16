@@ -35,11 +35,16 @@ struct CrossPointSettings {
 namespace BoardConfig {
 bool silk, touch, home, keys, pwm;
 bool isSilkscreen() { return silk; }
+bool isEegoA4() { return false; }
 bool hasTouch() { return touch; }
 bool hasHomeKey() { return home; }
 bool hasFrontButtons() { return !touch || keys; }
 bool hasPwmFrontlight() { return pwm; }
 }
+struct FrontlightStub {
+  bool fitted = false;
+  bool present() const { return fitted; }
+} Frontlight;
 struct SettingInfo {
   std::vector<StrId> labels;
   uint8_t (*get)();
@@ -72,12 +77,13 @@ int main() {
       StrId::STR_FOOTNOTES, StrId::STR_CONFIRM, StrId::STR_SAVE_CLIPPING, StrId::STR_BOOKMARK_OPTION,
       StrId::STR_KOSYNC, StrId::STR_READER_MENU, StrId::STR_TOGGLE_FRONTLIGHT};
   int configurations = 0;
-  for (int mask = 0; mask < 32; ++mask) {
+  for (int mask = 0; mask < 64; ++mask) {
     BoardConfig::silk = mask & 1;
     BoardConfig::touch = mask & 2;
     BoardConfig::home = mask & 4;
     BoardConfig::keys = mask & 8;
     BoardConfig::pwm = mask & 16;
+    Frontlight.fitted = FREEINK_CAP_FRONTLIGHT && (mask & 32);
     const bool light = FREEINK_CAP_FRONTLIGHT && BoardConfig::silk && BoardConfig::pwm;
     const auto& longValues = longMenus[BoardConfig::home ? 2 : light ? 1 : 0];
     const bool bareTouch = BoardConfig::touch && !BoardConfig::home && !BoardConfig::keys;
@@ -87,11 +93,16 @@ int main() {
     const auto doubleSetting = buildDoublePowerButtonSetting();
     assert(longSetting.labels.size() == longValues.size());
     assert(shortSetting.labels.size() == shortValues.size());
-    assert(doubleSetting.labels.size() == shortValues.size() + (light ? 0 : 1));
-    assert(doubleSetting.labels.back() == StrId::STR_FRONTLIGHT);
-    doubleSetting.set(static_cast<uint8_t>(doubleSetting.labels.size() - 1));
-    assert(SETTINGS.doublePwrBtn == CrossPointSettings::PWR_FRONTLIGHT);
-    assert(doubleSetting.get() == doubleSetting.labels.size() - 1);
+    assert(doubleSetting.labels.size() == shortValues.size() + (!light && Frontlight.present() ? 1 : 0));
+    if (light || Frontlight.present()) {
+      assert(doubleSetting.labels.back() == StrId::STR_FRONTLIGHT);
+      doubleSetting.set(static_cast<uint8_t>(doubleSetting.labels.size() - 1));
+      assert(SETTINGS.doublePwrBtn == CrossPointSettings::PWR_FRONTLIGHT);
+      assert(doubleSetting.get() == doubleSetting.labels.size() - 1);
+    } else {
+      SETTINGS.doublePwrBtn = CrossPointSettings::PWR_FRONTLIGHT;
+      assert(doubleSetting.get() == 0);
+    }
     for (size_t i = 0; i < longValues.size(); ++i) {
       assert(longSetting.labels[i] == longLabels[longValues[i]]);
       longSetting.set(static_cast<uint8_t>(i));

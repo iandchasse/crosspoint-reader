@@ -10,6 +10,8 @@
 #define __builtin_bswap32 _byteswap_ulong
 #define __builtin_bswap64 _byteswap_uint64
 #define __builtin_expect(x, y) (x)
+// FreeInkUI uses the GNU spelling of noinline.
+#define __attribute__(args) __declspec args
 
 // POSIX localtime_r (the Rtc driver's adjust()): the UCRT has localtime_s with the arguments the other way round.
 #include <time.h>

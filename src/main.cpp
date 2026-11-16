@@ -1748,7 +1748,8 @@ void loop() {
   // With a double-click action and SLEEP, a press still within the click window is a
   // double-click candidate — let it be released and evaluated above instead
   // of sleeping on button-down.
-  const bool awaitingClickWindow = SETTINGS.powerDoubleClickEnabled() &&
+  const bool powerDoubleClickEnabled = SETTINGS.powerDoubleClickEnabled();
+  const bool awaitingClickWindow = powerDoubleClickEnabled &&
                                    SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP &&
                                    gpio.getPowerButtonHeldTime() <= PowerButtonClickInput::MAX_CLICK_HOLD_MS;
 
