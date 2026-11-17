@@ -151,6 +151,9 @@ static bool settingsLoaded = false;
 // this long ends the run.
 constexpr unsigned long HEALTHY_UPTIME_MS = 60UL * 1000UL;
 
+// Consume the release of the power button that woke the device.
+static bool wakePowerReleasePending = false;
+
 // PowerConfig::wakeNoInputTimeoutS: armed by a power-button wake that boots,
 // disarmed by the first key, touch or tilt input after it.
 static bool wakeNoInputArmed = false;
