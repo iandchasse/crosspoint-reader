@@ -1,4 +1,4 @@
-# silkscreen sync census; app 4213ce7c, sdk ccd7e91; RULE<TAB>path<TAB>count<TAB>text
+# silkscreen sync census; app 2c1bf2bf, sdk 147b23e; RULE<TAB>path<TAB>count<TAB>text
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::awakeCeilingPassed(const unsigned long sleepTimeoutMs) const {
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::backgroundNetworkMustStop(const unsigned long sleepTimeoutMs) {
 AWAKE	lib/hal/HalPowerManager.cpp	1	const unsigned long ceilingMs = awakeCeilingMs(sleepTimeoutMs);
@@ -34,16 +34,16 @@ AWAKE	src/activities/settings/SettingsActivity.cpp	1	if (setting.valuePtr == &Cr
 AWAKE	src/activities/settings/SettingsActivity.cpp	1	renderer, mappedInput, "SleepTimeoutInterval", StrId::STR_TIME_TO_SLEEP, SETTINGS.sleepTimeoutMinutes,
 AWAKE	src/main.cpp	1	HalPowerManager::awakeCeilingMs(sleepTimeoutMs) / 60000UL);
 AWAKE	src/main.cpp	1	LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
-AWAKE	src/main.cpp	1	allowSleepAt = millis() + 2000;
+AWAKE	src/main.cpp	1	allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
 AWAKE	src/main.cpp	1	const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
-AWAKE	src/main.cpp	1	if (!awaitingDoubleClickWindow && powerReleasedSinceWake && millis() >= allowSleepAt &&
+AWAKE	src/main.cpp	1	if (!awaitingClickWindow && millis() >= allowSleepAt && mappedInputManager.powerSleepRequested()) {
 AWAKE	src/main.cpp	1	if (!governedByTimeout && powerManager.awakeCeilingPassed(sleepTimeoutMs)) {
 AWAKE	src/main.cpp	1	if (BoardConfig::powerPolicy().awakeCeilingMin > 0) delay(10);
 AWAKE	src/main.cpp	1	if (BoardConfig::powerPolicy().awakeCeilingMin > 0) {
 AWAKE	src/main.cpp	1	if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !pageturner::holdsCpu.load()) {
 AWAKE	src/main.cpp	1	if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
 AWAKE	src/main.cpp	1	lastActivityTime = millis(); // Reset inactivity timer
-AWAKE	src/main.cpp	1	millis() >= allowSleepAt && mappedInputManager.wasReleased(MappedInputManager::Button::Power)) {
+AWAKE	src/main.cpp	1	millis() >= allowSleepAt && mappedInputManager.wasPowerSingleClick()) {
 AWAKE	src/main.cpp	1	sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && !keyHeld && !timeoutLiftedByRemote;
 AWAKE	src/main.cpp	1	static unsigned long allowSleepAt = 0;
 AWAKE	src/main.cpp	1	static unsigned long lastActivityTime = millis();
@@ -284,7 +284,6 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	const bool
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	const freeink::frontlight::ColourPlan plan = colourPlan();
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	const int64_t dwellUs = static_cast<int64_t>(BoardConfig::ACTIVE.frontlight.offDwellMs) * 1000;
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	const uint8_t periodMs = BoardConfig::ACTIVE.frontlight.loadProbePeriodMs;
-LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	freeink::eegoA4UidHasNoFrontlight(static_cast<uint32_t>(mac[3]) << 16 | mac[4] << 8 | mac[5])) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	freeink::frontlight::ColourPlan FrontlightManager::colourPlan() const {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	freeink::frontlight::noteInUseTrip(_loadRecord, _warmSelected);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	freeink::frontlight::noteLit(_loadRecord, warm);
@@ -296,6 +295,7 @@ LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (_begun
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (_blending) freeink::frontlight::noteInUseTrip(_loadRecord, !_warmSelected); // both were lit
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (_probe.blend) freeink::frontlight::noteLit(_loadRecord, !warm);
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (freeink::frontlight::noteTripped(_loadRecord, colourSelect, warm, _probe.secondTry || _probe.blend)) {
+LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (freeink::readEegoA4Uid(uid) && freeink::eegoA4UidHasNoFrontlight(uid)) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	2	if (verdict != freeink::frontlight::StartupFault::None) {
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	namespace rec = freeink::frontlight;
 LIGHT	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	pm1FrontlightAttach(fl.pwmFrequency);
@@ -355,7 +355,7 @@ LIGHT	sdk:libs/hardware/LedManager/include/LedManager.h	1	void setBrightness(uin
 LIGHT	sdk:libs/hardware/LedManager/src/LedManager.cpp	1	void LedManager::setBrightness(uint8_t brightness) {
 LIGHT	sdk:libs/hardware/LedManager/src/LedManager.cpp	1	void LedManager::setBrightness(uint8_t brightness) { (void)brightness; }
 LIGHT	src/CrossPointSettings.cpp	1	#include <HalFrontlight.h>
-LIGHT	src/CrossPointSettings.cpp	1	bool CrossPointSettings::boardHasPowerDoubleClick() { return BoardConfig::isX4Pro() || keyFrontlightAvailable(); }
+LIGHT	src/CrossPointSettings.cpp	1	(doublePwrBtn != PWR_FRONTLIGHT || keyFrontlightAvailable() || Frontlight.present());
 LIGHT	src/CrossPointSettings.cpp	1	const int brightnessScale = doc["frontlightBrightnessScale"] | 0;
 LIGHT	src/CrossPointSettings.cpp	1	const uint8_t legacyBrightness = doc["frontlightBrightness"] | static_cast<uint8_t>(60);
 LIGHT	src/CrossPointSettings.cpp	1	const uint8_t loadedBrightness = frontlightBrightness;
@@ -363,6 +363,7 @@ LIGHT	src/CrossPointSettings.cpp	1	doc["frontlightBrightnessScale"] = 2;
 LIGHT	src/CrossPointSettings.cpp	1	frontlightBrightness = HalFrontlight::migrateLegacyBrightness(legacyBrightness, brightnessScale == 1);
 LIGHT	src/CrossPointSettings.cpp	1	frontlightBrightness = HalFrontlight::normalizeBrightness(frontlightBrightness);
 LIGHT	src/CrossPointSettings.cpp	1	if (frontlightBrightness != loadedBrightness) needsResave = true;
+LIGHT	src/CrossPointSettings.h	1	if (BoardConfig::isSilkscreen() && BoardConfig::hasPwmFrontlight()) return PWR_FRONTLIGHT;
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightBrightness = 100; // 1..100% spans the profile's reduced legacy range
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightBrightness = 60;
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightOn = 0;
@@ -379,14 +380,14 @@ LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_WARMTH, &CrossPo
 LIGHT	src/SettingsList.cpp	1	{0, 100, static_cast<uint8_t>(BoardConfig::isSilkscreen() ? 1 : 5)}, "frontlightBrightness"));
 LIGHT	src/SettingsList.h	1	#include <HalFrontlight.h>
 LIGHT	src/SettingsList.h	1	if (!BoardConfig::hasHomeKey() && keyFrontlightAvailable()) {
-LIGHT	src/SettingsList.h	1	if (!keyFrontlightAvailable()) ++options.count;
-LIGHT	src/SettingsList.h	1	if (keyFrontlightAvailable()) {
+LIGHT	src/SettingsList.h	2	if (keyFrontlightAvailable()) {
 LIGHT	src/SettingsList.h	1	if (value == CrossPointSettings::PWR_FRONTLIGHT) return keyFrontlightAvailable();
 LIGHT	src/SettingsList.h	1	inline bool keyFrontlightAvailable() {
 LIGHT	src/SettingsList.h	1	inline int shortPowerButtonToggleFrontlightIndex() {
 LIGHT	src/SettingsList.h	1	return !BoardConfig::hasHomeKey() && keyFrontlightAvailable();
 LIGHT	src/SettingsList.h	1	return !Frontlight.present() || slideSwitchOwnsLight();
 LIGHT	src/SettingsList.h	1	return BoardConfig::isSilkscreen() && BoardConfig::hasPwmFrontlight();
+LIGHT	src/SettingsList.h	1	} else if (Frontlight.present()) {
 LIGHT	src/activities/Activity.h	1	virtual bool showsFrontlightNotice() const { return false; }
 LIGHT	src/activities/ActivityManager.cpp	1	#include "util/FrontlightPanelActivity.h"
 LIGHT	src/activities/ActivityManager.cpp	1	bool ActivityManager::showsFrontlightNotice() const {
@@ -524,6 +525,7 @@ LIGHT	src/main.cpp	1	const bool lightOn = !Frontlight.isOn();
 LIGHT	src/main.cpp	1	freeink::frontlight::restoreEligible(esp_reset_reason() == ESP_RST_DEEPSLEEP, esp_reset_reason() == ESP_RST_SW,
 LIGHT	src/main.cpp	1	handleFrontlightNotices();
 LIGHT	src/main.cpp	2	handleFrontlightTrip();
+LIGHT	src/main.cpp	1	if (!BoardConfig::isSilkscreen() && !Frontlight.present() &&
 LIGHT	src/main.cpp	1	if (!Frontlight.fault() || Frontlight.switchOnPending()) return false;
 LIGHT	src/main.cpp	1	if (!Frontlight.present() || (Frontlight.isOn() == on && (SETTINGS.frontlightOn != 0) == on)) return;
 LIGHT	src/main.cpp	1	if (!Frontlight.present()) return false;
@@ -634,7 +636,7 @@ NET	src/network/HttpDownloader.h	1	static bool fetchUrl(const std::string& url, 
 NET	src/network/HttpDownloader.h	1	static bool postForm(const std::string& url, const std::string& formBody, std::string& outResponse,
 NET	src/network/LcpDevice.cpp	1	if (!HttpDownloader::postForm(LCP_ENROLL_URL, request, response, &status) ||
 NET	src/network/OpdsHttpTransport.cpp	1	bool OpdsHttpTransport::postForm(const std::string& url, const std::string& body, std::string& outResponse,
-NET	src/network/OpdsHttpTransport.cpp	1	const bool ok = HttpDownloader::fetchUrl(url, onChunk, options);
+NET	src/network/OpdsHttpTransport.cpp	1	result.ok = HttpDownloader::fetchUrl(url, onChunk, options);
 NET	src/network/OpdsHttpTransport.cpp	1	return HttpDownloader::postForm(url, body, outResponse, &outStatus);
 NET	src/network/OpdsHttpTransport.h	1	bool postForm(const std::string& url, const std::string& body, std::string& outResponse, int& outStatus) override;
 NET	src/network/OtaUpdater.cpp	1	const bool fetchOk = HttpDownloader::fetchUrl(otaUrl, [&](const uint8_t* data, size_t len) {
@@ -830,16 +832,16 @@ PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	if (p.rst >= 0) pinMo
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(X3_I2C_SCL, INPUT);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(X3_I2C_SDA, INPUT);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(p.cs, INPUT_PULLUP); // don't leave the panel selected
-PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	2	pinMode(p.cs, OUTPUT);
+PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	3	pinMode(p.cs, OUTPUT);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(p.dc, INPUT);
-PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	2	pinMode(p.dc, OUTPUT);
+PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	3	pinMode(p.dc, OUTPUT);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(p.mosi, INPUT);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(p.mosi, INPUT); // stock releases SDA without enabling a pull-up
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(p.mosi, INPUT_PULLUP);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	5	pinMode(p.mosi, OUTPUT);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	2	pinMode(p.rst, OUTPUT);
 PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	1	pinMode(p.sclk, INPUT);
-PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	2	pinMode(p.sclk, OUTPUT);
+PINS	sdk:libs/hardware/XteinkDetect/src/XteinkDetect.cpp	3	pinMode(p.sclk, OUTPUT);
 PINS	src/platform/UsbSerialJtagHandoff.cpp	1	pinMode(USB_INT_PHY0_DM_GPIO_NUM, OUTPUT_OPEN_DRAIN);
 PINS	src/platform/UsbSerialJtagHandoff.cpp	1	pinMode(USB_INT_PHY0_DP_GPIO_NUM, OUTPUT_OPEN_DRAIN);
 PINS	src/util/RenderWatchdog.cpp	1	for (uint8_t i = 0; i < samples; ++i) sum += analogReadMilliVolts(ladder.pin);
@@ -968,8 +970,8 @@ SD	lib/hal/HalStorage.cpp	1	if (!usbMassStorage.begin(blockDevice)) {
 SD	lib/hal/HalStorage.cpp	1	usbMassStorage.end();
 SD	sdk:libs/hardware/RecoveryBoot/src/RecoveryBoot.cpp	1	if (!SdMan.begin()) return false;
 SD	sdk:libs/hardware/SDCardManager/src/SDCardManager.cpp	1	#include "sdmmc_cmd.h"
-SD	sdk:libs/hardware/SDCardManager/src/SDCardManager.cpp	1	_dev->end(); // frees the card and runs sdmmc_host_deinit()
 SD	sdk:libs/hardware/SDCardManager/src/SDCardManager.cpp	1	const auto* card = static_cast<const sdmmc_card_t*>(_dev->card());
+SD	sdk:libs/hardware/SDCardManager/src/SDCardManager.cpp	1	if (_dev) _dev->end(); // frees the card and runs sdmmc_host_deinit()
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	#include "driver/sdmmc_host.h"
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	#include "sdmmc_cmd.h"
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	auto* card = static_cast<sdmmc_card_t*>(malloc(sizeof(sdmmc_card_t)));
@@ -1072,6 +1074,7 @@ TOUCH	src/MappedInputManager.h	1	bool wasScreenLongPress(int& x, int& y) const;
 TOUCH	src/MappedInputManager.h	1	bool wasTopEdgeDownSwipe() const;
 TOUCH	src/MappedInputManager.h	1	enum class SwipeDir { None, Left, Right, Up, Down };
 TOUCH	src/MappedInputManager.h	1	mutable uint16_t longPressFiredButtons = 0;
+TOUCH	src/MappedInputManager.h	1	void consumePowerGesture() const {
 TOUCH	src/activities/Activity.h	1	virtual bool handleHomeGesture() { return false; }
 TOUCH	src/activities/ActivityManager.cpp	1	(statusBarTap || mappedInput.wasLightPanelGesture())) {
 TOUCH	src/activities/ActivityManager.cpp	1	if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {
@@ -1152,6 +1155,7 @@ TOUCH	src/activities/library/LibraryListActivity.h	1	void onRowLongPress(int ind
 TOUCH	src/activities/library/LibraryListActivity.h	1	void swipeDelete(int index) override;
 TOUCH	src/activities/network/CrossPointWebServerActivity.cpp	2	if (mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture()) {
 TOUCH	src/activities/network/CrossPointWebServerActivity.cpp	1	mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture();
+TOUCH	src/activities/network/UsbDriveActivity.cpp	1	if (mappedInput.wasPressed(MappedInputManager::Button::Power)) mappedInput.consumePowerGesture();
 TOUCH	src/activities/network/UsbDriveActivity.cpp	1	mappedInput.wasPressed(MappedInputManager::Button::Power) || mappedInput.wasHomeGesture())) {
 TOUCH	src/activities/network/WifiSelectionActivity.cpp	1	const auto route = routeTouch(mappedInput, /*withLongPress=*/true);
 TOUCH	src/activities/network/WifiSelectionActivity.cpp	1	const auto swipe = mappedInput.wasSwipe();
@@ -1182,6 +1186,7 @@ TOUCH	src/activities/reader/DictionaryDefinitionActivity.cpp	1	if (headerLongPre
 TOUCH	src/activities/reader/DictionaryDefinitionActivity.cpp	1	if (longPress && SETTINGS.touchReaderControls) {
 TOUCH	src/activities/reader/DictionaryDefinitionActivity.cpp	1	if (lookup && (headerLongPress || mappedInput.getHeldTime() >= ReaderUtils::GO_BACK_OR_HOME_MS)) {
 TOUCH	src/activities/reader/EndOfBookOptions.cpp	1	const bool usePress = SETTINGS.longPressButtonBehavior == CrossPointSettings::OFF;
+TOUCH	src/activities/reader/EpubReaderActivity.cpp	1	(gpio.hasTouch() && gpio.isTouchHeldAt(nx, ny))) {
 TOUCH	src/activities/reader/EpubReaderActivity.cpp	1	const auto swipe = mappedInput.wasSwipe();
 TOUCH	src/activities/reader/EpubReaderActivity.cpp	1	const bool confirmLongPressed = !endOfBookMenuOpen && confirmHoldMs != 0 &&
 TOUCH	src/activities/reader/EpubReaderActivity.cpp	1	const bool longPress = !fromTilt && heldMs >= ReaderUtils::SKIP_HOLD_MS;
@@ -1461,7 +1466,7 @@ WAKE	src/main.cpp	1	if (!deepSleepInProgress && sawRenderBusy) BatteryLogWriter:
 WAKE	src/main.cpp	1	if (deepSleepInProgress) return;
 WAKE	src/main.cpp	1	if (deepSleepInProgress) return; // sleeping supersedes the heap-defrag reboot
 WAKE	src/main.cpp	1	if (deepSleepInProgress) return; // sleeping supersedes the storage handoff reboot
-WAKE	src/main.cpp	6	powerManager.startDeepSleep(gpio);
+WAKE	src/main.cpp	7	powerManager.startDeepSleep(gpio);
 WAKE	src/main.cpp	1	powerManager.startDeepSleep(gpio, wakeOnHeldButton);
 WAKE	src/main.cpp	2	powerManager.startDeepSleepMinimal(gpio);
 WAKE	src/main.cpp	1	static bool deepSleepInProgress = false;
