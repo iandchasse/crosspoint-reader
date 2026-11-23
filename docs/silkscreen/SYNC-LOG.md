@@ -140,3 +140,20 @@ The procedure is [UPSTREAM-SYNC.md](UPSTREAM-SYNC.md); older, hand-written recor
 - crosspoint-reader/silkscreen-750-experimental: PlatformIO 1113.42s, app 5424496 bytes, RAM 112164 bytes, 0 warnings.
 - crosspoint-reader/silkscreen-576-experimental: PlatformIO 836.18s, app 5425152 bytes, RAM 113180 bytes, 0 warnings.
 - Verified all eight four-part flash bundles, their manifests, panel tags, OTA slots and checksums. The 5.76-inch app and SDK changes remain uncommitted. Device testing is pending.
+
+## 2026-11-23  SDK +15 (995d9bd), CrossPoint +27 (upstream/develop f63fa849)
+
+- Merged: SDK +15 (995d9bd), CrossPoint +27 (upstream/develop f63fa849). Total 2m33s; census items: 18.
+- Reviewed: Read the census. CrossInk took 92 commits through 1bf5878d. Both apps use shared SDK 2c6760b, which contains CrossPoint's 995d9bd and CrossInk's 9d5bba3 pins. Kept the battery estimator and passive redraw policy, frontlight controls and safeguards, SSD1677 refresh toggle, RTC fix, SD parking and watchdog hooks.
+- Moved clipping cutoff checks into the new sync transport and progress engine. Sleep-time Wi-Fi joins poll the existing background limits. Unattended safety sleeps skip book sync. Sleep-time sync uses the trusted Silkscreen percentage. The catalog still delegates to the checked downloader. Header layout follows upstream while retaining unknown-battery labels.
+- Restored the storage readiness and bounded-buffer HAL APIs used by local battery logging and bench tests. The first two CrossPoint battery-log compile attempts exposed removed readiness callers; both were resolved.
+- SDK profile, display, storage, experimental-panel and affected app host checks passed. The CrossPoint host runner retains its two documented Windows skips. CrossInk's boot, USB sleep and plugin tests passed after fixture updates. The 3.68-inch guard follows upstream's removal of refreshDisplay.
+- crosspoint-reader/silkscreen: PlatformIO 710.02s, app 5562208 bytes, RAM 113292 bytes, 0 warnings.
+- crosspoint-reader/silkscreen-batlog: PlatformIO 585.62s, app 5526864 bytes, RAM 114852 bytes, 0 warnings.
+- crosspoint-reader/silkscreen-368: PlatformIO 711.51s, app 5539520 bytes, RAM 112972 bytes, 0 warnings.
+- crossink/silkscreen: PlatformIO 1032.61s, app 5867232 bytes, RAM 129400 bytes, 7 warnings.
+- crossink/silkscreen-batlog: PlatformIO 1159.10s, app 5877024 bytes, RAM 130976 bytes, 7 warnings.
+- crossink/silkscreen-368: PlatformIO 1155.44s, app 5727552 bytes, RAM 125488 bytes, 7 warnings.
+- crosspoint-reader/silkscreen-750-experimental: PlatformIO 709.47s, app 5510592 bytes, RAM 112732 bytes, 0 warnings.
+- crosspoint-reader/silkscreen-576-experimental: PlatformIO 706.45s, app 5511344 bytes, RAM 113748 bytes, 0 warnings.
+- Verified eight flash bundles, four parts per bundle, board identities, OTA slot sizes, manifests and SHA256 values. The adapted 5.76-inch app and SDK work remains uncommitted. Device testing is pending.

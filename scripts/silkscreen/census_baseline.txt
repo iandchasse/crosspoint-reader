@@ -1,4 +1,4 @@
-# silkscreen sync census; app 2c1bf2bf, sdk 147b23e; RULE<TAB>path<TAB>count<TAB>text
+# silkscreen sync census; app 0dbfd58a, sdk 2c6760b; RULE<TAB>path<TAB>count<TAB>text
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::awakeCeilingPassed(const unsigned long sleepTimeoutMs) const {
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::backgroundNetworkMustStop(const unsigned long sleepTimeoutMs) {
 AWAKE	lib/hal/HalPowerManager.cpp	1	const unsigned long ceilingMs = awakeCeilingMs(sleepTimeoutMs);
@@ -40,10 +40,12 @@ AWAKE	src/main.cpp	1	if (!awaitingClickWindow && millis() >= allowSleepAt && map
 AWAKE	src/main.cpp	1	if (!governedByTimeout && powerManager.awakeCeilingPassed(sleepTimeoutMs)) {
 AWAKE	src/main.cpp	1	if (BoardConfig::powerPolicy().awakeCeilingMin > 0) delay(10);
 AWAKE	src/main.cpp	1	if (BoardConfig::powerPolicy().awakeCeilingMin > 0) {
+AWAKE	src/main.cpp	1	if (loopStartTime < allowSleepAt && BoardConfig::isPaperMono()) {
 AWAKE	src/main.cpp	1	if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS && !pageturner::holdsCpu.load()) {
 AWAKE	src/main.cpp	1	if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sleepTimeoutMs) {
+AWAKE	src/main.cpp	1	lastActivityTime += activityDuration;
 AWAKE	src/main.cpp	1	lastActivityTime = millis(); // Reset inactivity timer
-AWAKE	src/main.cpp	1	millis() >= allowSleepAt && mappedInputManager.wasPowerSingleClick()) {
+AWAKE	src/main.cpp	1	loopStartTime >= allowSleepAt && mappedInputManager.wasPowerSingleClick()) {
 AWAKE	src/main.cpp	1	sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && !keyHeld && !timeoutLiftedByRemote;
 AWAKE	src/main.cpp	1	static unsigned long allowSleepAt = 0;
 AWAKE	src/main.cpp	1	static unsigned long lastActivityTime = millis();
@@ -66,7 +68,6 @@ CUTOFF	src/activities/CatalogActivity.cpp	1	if (result == HttpDownloader::ABORTE
 CUTOFF	src/activities/network/CrossPointWebServerActivity.cpp	1	return leaveRequested || powerManager.lowBatteryCutoffTripped();
 CUTOFF	src/activities/plugins/PluginCatalogActivity.cpp	1	bool abortAtCutoff() { return powerManager.lowBatteryCutoffTripped(); }
 CUTOFF	src/activities/settings/FontDownloadActivity.cpp	1	if (powerManager.lowBatteryCutoffTripped()) cancelRequested_ = true;
-CUTOFF	src/clippings/ClippingSync.cpp	1	if (powerManager.lowBatteryCutoffTripped()) {
 CUTOFF	src/main.cpp	1	const uint16_t cutoffMv = BoardConfig::powerPolicy().lowBatteryCutoffMv;
 CUTOFF	src/main.cpp	1	if (BoardConfig::powerPolicy().lowBatteryCutoffMv > 0 && powerManager.lowBatteryCutoffTripped()) {
 CUTOFF	src/network/CrossPointWebServer.cpp	1	#include "CutoffAbortPrint.h"
@@ -83,6 +84,11 @@ CUTOFF	src/network/OpdsHttpTransport.cpp	1	bool OpdsHttpTransport::shouldAbort()
 CUTOFF	src/network/WebDAVHandler.cpp	1	#include "CutoffAbortPrint.h"
 CUTOFF	src/network/WebDAVHandler.cpp	1	CutoffAbortPrint out(client);
 CUTOFF	src/network/WebDAVHandler.cpp	1	if (powerManager.lowBatteryCutoffTripped()) {
+CUTOFF	src/sync/SyncEngine.cpp	1	if (!pull.extensionsSynced || powerManager.lowBatteryCutoffTripped()) return pull;
+CUTOFF	src/sync/SyncEngine.cpp	1	if (powerManager.lowBatteryCutoffTripped()) return KOReaderSyncClient::NETWORK_ERROR;
+CUTOFF	src/sync/SyncEngine.cpp	1	if (powerManager.lowBatteryCutoffTripped()) return pull;
+CUTOFF	src/sync/SyncEngine.cpp	1	if (smartSync && !powerManager.lowBatteryCutoffTripped()) {
+CUTOFF	src/sync/SyncRequest.cpp	1	if (powerManager.lowBatteryCutoffTripped()) {
 LIGHT	lib/I18n/translations/english.yaml	1	STR_FRONTLIGHT: "Frontlight"
 LIGHT	lib/I18n/translations/english.yaml	1	STR_FRONTLIGHT_STARTUP_FAILED: "Frontlight check failed; light off."
 LIGHT	lib/I18n/translations/english.yaml	1	STR_TOGGLE_FRONTLIGHT: "Toggle Frontlight"
@@ -597,7 +603,7 @@ NET	sdk:libs/network/SecureNet/include/SecureHttpClient.h	1	return sendRequest(m
 NET	sdk:libs/network/SecureNet/include/SecureHttpClient.h	1	return sendRequest(method, reinterpret_cast<const uint8_t*>(payload.data()), payload.size());
 NET	sdk:libs/network/SecureNet/library.json	1	"description": "FreeInk TLS 1.3 networking: a wolfSSL-backed SecureClient and an HTTPClient-compatible SecureHttpClient shim that bypass the precompiled system mbedTLS (w
 NET	sdk:libs/network/SecureNet/src/SecureClient.cpp	2	auto* t = static_cast<WiFiClient*>(ctx);
-NET	src/activities/CatalogActivity.cpp	1	return HttpDownloader::downloadToFile(
+NET	src/activities/CatalogActivity.cpp	1	const auto result = HttpDownloader::downloadToFile(
 NET	src/activities/CatalogActivity.cpp	1	return HttpDownloader::postToFile(
 NET	src/activities/browser/OpdsBookBrowserActivity.cpp	1	const auto result = HttpDownloader::downloadToFile(url, tmp, nullptr, nullptr, auth.username, auth.password, headers);
 NET	src/activities/browser/OpdsBookBrowserActivity.cpp	1	const bool ok = HttpDownloader::fetchUrl(
@@ -608,7 +614,6 @@ NET	src/activities/plugins/PluginCatalogActivity.cpp	1	return pluginhttp::reques
 NET	src/activities/plugins/PluginCatalogActivity.cpp	1	return pluginhttp::requestToFile(session.get(), req.url, req.method, req.body, req.headers, BROWSE_TMP_PATH,
 NET	src/activities/settings/FontDownloadActivity.cpp	1	auto result = HttpDownloader::downloadToFile(
 NET	src/activities/settings/FontDownloadActivity.cpp	1	auto result = HttpDownloader::downloadToFile(FONT_MANIFEST_URL, MANIFEST_TMP, nullptr);
-NET	src/clippings/ClippingSync.cpp	1	const int status = http.sendRequest(upload ? "PUT" : "GET", reinterpret_cast<const uint8_t*>(buffer), payloadSize,
 NET	src/network/CrossPointWebServer.cpp	1	LOG_DBG("WEB", "[MEM] Free heap after WebServer allocation: %d bytes", ESP.getFreeHeap());
 NET	src/network/CrossPointWebServer.cpp	1	NetworkClient client = server->client();
 NET	src/network/CrossPointWebServer.cpp	1	class CrossPointHttpServer final : public WebServer {
@@ -621,16 +626,13 @@ NET	src/network/CrossPointWebServer.cpp	1	server->addHandler(new WebDAVHandler()
 NET	src/network/CrossPointWebServer.h	1	class CrossPointWebServer {
 NET	src/network/HttpDownloader.cpp	1	HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& url, const std::string& destPath,
 NET	src/network/HttpDownloader.cpp	1	HttpDownloader::DownloadError HttpDownloader::postToFile(const std::string& url, const std::string& body,
-NET	src/network/HttpDownloader.cpp	1	bool HttpDownloader::fetchUrl(const std::string& url, Stream& outContent, const std::string& username,
 NET	src/network/HttpDownloader.cpp	1	bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData, const FetchOptions& options) {
 NET	src/network/HttpDownloader.cpp	1	bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData, const std::string& username,
 NET	src/network/HttpDownloader.cpp	1	bool HttpDownloader::postForm(const std::string& url, const std::string& formBody, std::string& outResponse,
 NET	src/network/HttpDownloader.cpp	1	const freeink::FetchResult result = freeink::fetchResumable(
 NET	src/network/HttpDownloader.cpp	2	const int status = http.sendRequest(
 NET	src/network/HttpDownloader.cpp	3	freeink::SecureHttpClient http;
-NET	src/network/HttpDownloader.cpp	1	return fetchUrl(
 NET	src/network/HttpDownloader.h	1	static DownloadError postToFile(const std::string& url, const std::string& body, const std::string& contentType,
-NET	src/network/HttpDownloader.h	1	static bool fetchUrl(const std::string& url, Stream& stream, const std::string& username = "",
 NET	src/network/HttpDownloader.h	1	static bool fetchUrl(const std::string& url, const DataCallback& onData, const FetchOptions& options);
 NET	src/network/HttpDownloader.h	1	static bool fetchUrl(const std::string& url, const DataCallback& onData, const std::string& username = "",
 NET	src/network/HttpDownloader.h	1	static bool postForm(const std::string& url, const std::string& formBody, std::string& outResponse,
@@ -643,6 +645,7 @@ NET	src/network/OtaUpdater.cpp	1	const bool fetchOk = HttpDownloader::fetchUrl(o
 NET	src/network/OtaUpdater.cpp	1	const bool ok = HttpDownloader::fetchUrl(latestReleaseUrl, [&](const uint8_t* data, size_t len) {
 NET	src/network/WebDAVHandler.cpp	1	NetworkClient client = s.client();
 NET	src/network/WebDAVHandler.cpp	1	if (!Storage.readFileToStream(path.c_str(), out)) {
+NET	src/sync/SyncRequest.cpp	1	const int status = http->sendRequest(method, reinterpret_cast<const uint8_t*>(buffer), payloadSize,
 NET	src/util/PluginEvents.cpp	1	const int st = pluginhttp::requestToFile(
 NET	src/util/PluginEvents.cpp	1	return pluginhttp::request(nullptr, drainSubstituted(handler->req.url, tok, config, meta, vars, ts, id),
 NET	src/util/PluginHttp.cpp	2	const int status = http.sendRequest(
@@ -695,12 +698,10 @@ PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	2	gpio_pullup_dis(g);
 PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_set_direction(g, GPIO_MODE_INPUT);
 PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_set_direction(g, GPIO_MODE_OUTPUT);
 PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_set_level(g, 0);
-PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_set_level(g, level);
+PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	2	gpio_set_level(g, level);
 PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	pinMode(ACTIVE.sd.cs, OUTPUT);
-PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	pinMode(ACTIVE.sd.powerEnable, OUTPUT);
-PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	pinMode(ce, OUTPUT);
 PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	pinMode(p.pin, INPUT);
-PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	2	pinMode(pin, OUTPUT);
+PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	3	pinMode(pin, OUTPUT);
 PINS	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	uint8_t oversample = 8; // analogReadMilliVolts samples averaged per poll
 PINS	sdk:libs/hardware/BoardConfig/include/MetalioEInk4Board.h	1	pinMode(2, INPUT_PULLUP);
 PINS	sdk:libs/hardware/BoardConfig/include/MetalioEInk4Board.h	1	pinMode(SCL_PIN, INPUT_PULLUP);
@@ -954,14 +955,16 @@ RADIO	src/activities/settings/OtaUpdateActivity.cpp	1	WiFi.mode(WIFI_STA);
 RADIO	src/activities/settings/PluginHubInstallActivity.cpp	1	WiFi.disconnect(true);
 RADIO	src/activities/settings/PluginHubInstallActivity.cpp	1	WiFi.mode(WIFI_OFF);
 RADIO	src/activities/settings/SettingsActivity.cpp	1	WiFi.disconnect(false);
-RADIO	src/main.cpp	1	WiFi.begin(cred->ssid.c_str(), cred->password.c_str());
+RADIO	src/main.cpp	1	WiFi.begin(network.ssid.c_str(), network.password.c_str());
 RADIO	src/main.cpp	1	WiFi.disconnect(true);
+RADIO	src/main.cpp	1	WiFi.disconnect(true, true);
 RADIO	src/main.cpp	1	WiFi.mode(WIFI_OFF);
 RADIO	src/main.cpp	1	WiFi.mode(WIFI_STA);
+RADIO	src/main.cpp	1	WiFi.setSleep(false);
 RADIO	src/main.cpp	1	const esp_err_t err = esp_wifi_set_max_tx_power(static_cast<int8_t>(BoardConfig::ACTIVE.wifiMaxTxPower));
+RADIO	src/main.cpp	1	const int16_t found = WiFi.scanNetworks();
 RADIO	src/network/CrossPointWebServer.cpp	1	WiFi.setSleep(false);
 RADIO	src/network/CrossPointWebServer.cpp	2	const String ipAddr = apMode ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
-RADIO	src/network/CrossPointWebServer.cpp	1	const bool isInApMode = (wifiMode & WIFI_MODE_AP) && (WiFi.softAPgetStationNum() >= 0); // AP is running
 RADIO	src/network/CrossPointWebServer.cpp	1	s.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
 RADIO	src/network/WifiPowerSaveGuard.h	1	esp_err_t err = esp_wifi_set_ps(WIFI_PS_NONE);
 RADIO	src/network/WifiPowerSaveGuard.h	1	esp_err_t err = esp_wifi_set_ps(previous);
@@ -1374,6 +1377,7 @@ WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.cpp	1	void Ssd2677
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Ssd2677Driver.h	1	void deepSleep(EpdBus& bus) override;
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8179Driver.cpp	1	void Uc8179Driver::deepSleep(EpdBus& bus) {
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8179Driver.h	1	void deepSleep(EpdBus& bus) override;
+WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8179E1001Driver.cpp	1	void deepSleep(EpdBus& bus) override {
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8253MurphyDriver.cpp	1	void Uc8253MurphyDriver::deepSleep(EpdBus& bus) {
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8253MurphyDriver.h	1	void deepSleep(EpdBus& bus) override;
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8253X3Driver.cpp	1	void Uc8253X3Driver::deepSleep(EpdBus& bus) {
@@ -1385,11 +1389,9 @@ WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8279X4Driver.h	1	void deepSlee
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp	1	void Uc8279cA4Driver::deepSleep(EpdBus& bus) {
 WAKE	sdk:libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h	1	void deepSleep(EpdBus& bus) override;
 WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	#include <driver/gpio.h> // gpio_hold_dis in releaseSdRail()
-WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	3	gpio_hold_dis(g);
-WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_hold_dis(static_cast<gpio_num_t>(ACTIVE.sd.powerEnable));
+WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	4	gpio_hold_dis(g);
 WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_hold_dis(static_cast<gpio_num_t>(p.pin)); // the previous sleep's hold, after the boot level is set
-WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_hold_dis(static_cast<gpio_num_t>(pin));
-WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_hold_en(g);
+WAKE	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	gpio_hold_en(static_cast<gpio_num_t>(ce));
 WAKE	sdk:libs/hardware/BoardConfig/include/SharedI2c.h	1	gpio_hold_dis(static_cast<gpio_num_t>(s.i2cScl));
 WAKE	sdk:libs/hardware/BoardConfig/include/SharedI2c.h	1	gpio_hold_dis(static_cast<gpio_num_t>(s.i2cSda));
 WAKE	sdk:libs/hardware/FrontlightManager/include/FrontlightStartup.h	1	constexpr bool restoreEligible(const bool deepSleep, const bool softwareReset, const bool validSilentRestart) {
