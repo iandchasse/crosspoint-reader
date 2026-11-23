@@ -575,7 +575,7 @@ constexpr char CHARGE_LOG_HEADER[] =
 
 void HalPowerManager::flushBatteryChargeLog() {
   if (!BoardConfig::isSilkscreen() || !chargeLogUsed) return;
-  if (Storage.ready() && Storage.ensureDirectoryExists("/silkscreen-battery")) {
+  if (Storage.ensureDirectoryExists("/silkscreen-battery")) {
     HalFile file = Storage.open(CHARGE_LOG_PATH, O_WRONLY | O_CREAT | O_APPEND);
     if (file) {
       // Bound diagnostic storage to 32 MiB; a full charge trace is much smaller.
