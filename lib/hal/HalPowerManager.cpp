@@ -496,6 +496,16 @@ bool HalPowerManager::updateBatteryDisplay() {
   return previous != batteryDisplay.shown();
 }
 #endif
+bool HalPowerManager::readBatteryPercentage(uint16_t& percent) const {
+#if FREEINK_DEVICE_SILKSCREEN
+  if (BoardConfig::isSilkscreen()) {
+    percent = getBatteryPercentage();
+    return percent <= 100;
+  }
+#endif
+  static const BatteryMonitor battery;
+  return battery.readPercentageChecked(percent);
+}
 
 uint16_t HalPowerManager::getBatteryPercentage() const {
   static const BatteryMonitor battery;

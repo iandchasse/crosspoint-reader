@@ -175,6 +175,10 @@ class HalPowerManager {
   bool noChargeableCell() const;
   static constexpr uint16_t NO_CELL_CLEAR_MV = BatteryMonitor::CELL_PRESENT_MIN_MV + 100;
 
+  // One fresh reading. False when the battery cannot be read, which
+  // getBatteryPercentage() reports as its last value or 0.
+  bool readBatteryPercentage(uint16_t& percent) const;
+
   // RAII helper class to manage power saving locks
   // Usage: create an instance of Lock in a scope to disable power saving, for example when running a task that needs
   // full performance. When the Lock instance is destroyed (goes out of scope), power saving will be re-enabled.
