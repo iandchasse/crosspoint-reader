@@ -1,5 +1,6 @@
 #include <ArduinoJson.h>
 #include <HalMemory.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
@@ -295,6 +296,22 @@ void summaryIsCutOnCharacterBoundary() {
   assert(BookmarkUtil::sanitizeBookmarkSummary(std::string(71, 'a') + "\xC3\xA9").size() == 71);
   assert(BookmarkUtil::sanitizeBookmarkSummary(std::string(70, 'a') + "\xC3\xA9").size() == 72);
 }
+
+void stopsAtBatteryCutoff() {
+  fake::batteryCutoff = true;
+  unsigned requests = 0;
+  fake::server = [&](const auto&, const auto&, const auto&) {
+    ++requests;
+    return std::string("{}");
+  };
+  SyncRequest sync;
+  assert(!sync.supportsDeltaSync("/probe"));
+  progressFetches.clear();
+  assert(syncEngine::pull(book, true).result == KOReaderSyncClient::NETWORK_ERROR);
+  assert(progressFetches.empty() && requests == 0);
+  assert(syncEngine::push({}) == KOReaderSyncClient::NETWORK_ERROR);
+  fake::batteryCutoff = false;
+}
 }  // namespace
 
 int main() {
@@ -304,5 +321,6 @@ int main() {
   engineGatesEveryUpload();
   sessionsUploadOnce();
   summaryIsCutOnCharacterBoundary();
+  stopsAtBatteryCutoff();
   puts("Sync extension tests passed");
 }

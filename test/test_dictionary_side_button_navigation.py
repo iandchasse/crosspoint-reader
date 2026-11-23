@@ -34,6 +34,7 @@ struct HalGPIO {
   bool held = false;
   uint32_t heldMs = 0;
   bool hasTouch() const { return touch; }
+  bool hasFrontButtons() const { return true; }
   bool wasPressed(uint8_t button) const { return pressEdge && pressed == button; }
   bool wasReleased(uint8_t button) const { return releaseEdge && pressed == button; }
   bool isPressed(uint8_t button) const { return held && pressed == button; }
@@ -115,7 +116,7 @@ int main() {
         for (int orientation = 0; orientation < 4; ++orientation) {
           renderer.orientation = static_cast<GfxRenderer::Orientation>(orientation);
           const bool swapSide = sideSwaps[sideFollow][orientation];
-          const bool swapFront = (touch || frontFollow) &&
+          const bool swapFront = frontFollow &&
               (orientation == GfxRenderer::PortraitInverted ||
                orientation == GfxRenderer::LandscapeCounterClockwise);
           for (uint8_t layout = 0; layout < 5; ++layout) {

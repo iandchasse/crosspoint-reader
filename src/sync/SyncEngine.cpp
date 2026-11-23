@@ -1,5 +1,6 @@
 #include "SyncEngine.h"
 
+#include <HalPowerManager.h>
 #include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
 #include <Logging.h>
@@ -51,18 +52,19 @@ std::string syncEngine::documentId(const std::string& bookPath) {
 
 syncEngine::Pull syncEngine::pull(const std::string& bookPath, const bool smartSync) {
   Pull pull;
+  pull.result = KOReaderSyncClient::NETWORK_ERROR;
+  if (powerManager.lowBatteryCutoffTripped()) return pull;
   const DocumentMatchMethod method = KOREADER_STORE.getMatchMethod();
   pull.documentHash = documentIdFor(bookPath, method);
   if (pull.documentHash.empty()) return pull;
 
   pull.extensionsSynced = syncExtensions(bookPath, pull.documentHash);
-  if (!pull.extensionsSynced) return pull;
-
+  if (!pull.extensionsSynced || powerManager.lowBatteryCutoffTripped()) return pull;
   pull.result = KOReaderSyncClient::getProgress(pull.documentHash, pull.remote);
   LOG_DBG("SYNC", "Remote progress: result=%d http=%d doc=%s", pull.result, KOReaderSyncClient::lastHttpCode,
           pull.documentHash.c_str());
 
-  if (smartSync) {
+  if (smartSync && !powerManager.lowBatteryCutoffTripped()) {
     // The same book may have been synced under the other match method by another device.
     const std::string alternateHash =
         documentIdFor(bookPath, method == DocumentMatchMethod::FILENAME ? DocumentMatchMethod::BINARY
@@ -82,5 +84,6 @@ syncEngine::Pull syncEngine::pull(const std::string& bookPath, const bool smartS
 }
 
 KOReaderSyncClient::Error syncEngine::push(const KOReaderProgress& progress) {
+  if (powerManager.lowBatteryCutoffTripped()) return KOReaderSyncClient::NETWORK_ERROR;
   return KOReaderSyncClient::updateProgress(progress);
 }

@@ -416,12 +416,14 @@ sleep_dispatch = main_source.split("  const bool awaitingClickWindow =", 1)[1].s
     "#if FREEINK_DEVICE_PAPERMONO", 1)[0]
 dispatch_harness = r"""
 bool slept = false, forwardedRelease = false;
-void enterDeepSleep() { slept = true; }
+void enterDeepSleep(bool = false) { slept = true; }
 #define LOG_DBG(...) ((void)0)
 void dispatchSleep(MappedInputManager& mappedInputManager, HalGPIO& gpio,
                    bool powerDoubleClickEnabled, unsigned long allowSleepAt,
                    unsigned long loopStartTime = millis()) {
   slept = forwardedRelease = false;
+  const unsigned long sleepTimeoutMs = 0;
+  const unsigned long lastActivityTime = millis();
   if (mappedInputManager.wasPowerReleaseConsumed()) {
 """ + release_guard + "  const bool awaitingClickWindow =" + sleep_dispatch + r"""
   forwardedRelease = true;

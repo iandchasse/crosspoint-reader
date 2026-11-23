@@ -565,12 +565,14 @@ static bool joinWifiForSleep(const bool showPopup) {
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   for (const WifiCredential& network : networks) {
+    if (powerManager.backgroundNetworkMustStop(SETTINGS.getSleepTimeoutMs())) return false;
     LOG_INF("SLP", "Joining %s", network.ssid.c_str());
     WiFi.disconnect(true, true);
     delay(100);
     WiFi.begin(network.ssid.c_str(), network.password.c_str());
     const unsigned long joinDeadline = millis() + 10000;
-    while (WiFi.status() != WL_CONNECTED && millis() < joinDeadline) {
+    while (WiFi.status() != WL_CONNECTED && millis() < joinDeadline &&
+           !powerManager.backgroundNetworkMustStop(SETTINGS.getSleepTimeoutMs())) {
       delay(100);
     }
     if (WiFi.status() == WL_CONNECTED) break;
@@ -626,7 +628,6 @@ static void deliverSleepPluginEvents(const bool unattended, const bool allowNetw
     vars[varCount++] = {"end_percent", endPercent};
   }
   pluginevents::emit(pluginevents::Event::SleepEnter, vars, varCount);
-  if (!allowNetwork) return;
   // At the low-battery cutoff, or once the awake ceiling or the input cap has
   // passed (PowerConfig::lowBatteryCutoffMv, awakeCeilingMin, awakeInputCapMin:
   // nobody is at the device), no network work runs on the way down; the events

@@ -100,7 +100,7 @@ void stopsAtLowBatteryCutoff() {
 #endif
   add("pending clipping");
   fake::cutoffAfterRequests = 0;
-  assert(!clippingSync::run(book, "hash"));
+  assert(!runClippings());
   assert(fake::requests == 0 && fake::uploads.empty());
   released();
   reset();
@@ -109,7 +109,7 @@ void stopsAtLowBatteryCutoff() {
 #endif
   add("pending clipping");
   fake::cutoffAfterRequests = 1;  // trips after the probe: the upload is not sent
-  assert(!clippingSync::run(book, "hash"));
+  assert(!runClippings());
   assert(fake::requests == 1 && fake::uploads.empty());
   released();
 }
