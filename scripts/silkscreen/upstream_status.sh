@@ -312,8 +312,8 @@ v368_need "$SDK" libs/hardware/PowerManager/src/PowerManager.cpp 'BoardConfig::d
 v368_need "$SDK" libs/hardware/PowerManager/src/PowerManager.cpp 'gpio_pullup_dis(busy);' 1
 v368_variant_app() {  # dir [sites]: what every app that has the variant carries (CrossInk names its envs and has no test firmware)
   local dir=$1
-  # HalDisplay.cpp's HALF -> resync and gray-base sites: five in both apps (displayBuffer, displayBufferAsync,
-  # refreshDisplay and the two displayGrayscaleBase overloads). A merge that resolves one of them back to
+  # HALF resync sites include displayBuffer, displayBufferAsync and both gray-base overloads.
+  # CrossInk also retains refreshDisplay. A merge that resolves one of them back to
   # gpio.deviceIsX3() builds every env and ghosts that path on the variant.
   local sites=${2:-5}
   v368_need "$dir" lib/hal/HalDisplay.h 'isX3Panel' 1
@@ -328,7 +328,7 @@ v368_variant_app() {  # dir [sites]: what every app that has the variant carries
   # that matches nothing passes.
   v368_need "$dir" scripts/silkscreen/build_matrix.sh 'notouch-control.log' 1
 }
-v368_variant_app "$CP"
+v368_variant_app "$CP" 4
 v368_need "$CP" src/network/FirmwareBoardTag.cpp '"silkscreen-368-test"' 1
 v368_need "$CP" platformio.ini '^\[env:silkscreen-368-gh_release\]' 1
 v368_need "$CP" platformio.ini '^\[env:silkscreen-368-test\]' 1
