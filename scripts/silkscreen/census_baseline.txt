@@ -1,4 +1,4 @@
-# silkscreen sync census; app 0dbfd58a, sdk 2c6760b; RULE<TAB>path<TAB>count<TAB>text
+# silkscreen sync census; app 2a1378e8, sdk e5fe90a; RULE<TAB>path<TAB>count<TAB>text
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::awakeCeilingPassed(const unsigned long sleepTimeoutMs) const {
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::backgroundNetworkMustStop(const unsigned long sleepTimeoutMs) {
 AWAKE	lib/hal/HalPowerManager.cpp	1	const unsigned long ceilingMs = awakeCeilingMs(sleepTimeoutMs);
@@ -568,7 +568,9 @@ LIGHT	src/util/HomeButtonInput.h	1	ToggleFrontlight,
 LIGHT	src/util/RenderWatchdog.cpp	1	const BoardConfig::FrontlightConfig& fl = BoardConfig::ACTIVE.frontlight;
 NET	lib/Epub/ContentProtection.cpp	1	if (!manifest.setup() || !ZipFile(epubPath).readFileToStream("META-INF/encryption.xml", manifest, 512) ||
 NET	lib/Epub/Epub.cpp	1	const bool read = sharedZip ? sharedZip->readFileToStream(containerPath, containerParser, 512)
-NET	lib/Epub/Epub.cpp	1	const bool read = sharedZip ? sharedZip->readFileToStream(contentOpfFilePath.c_str(), opfParser, 1024, metadataOnly)
+NET	lib/Epub/Epub.cpp	1	const bool read = sharedZip ? sharedZip->readFileToStream(lookupPath.c_str(), opfParser, 1024, metadataOnly)
+NET	lib/Epub/Epub.cpp	1	const bool read = sharedZip ? sharedZip->readFileToStream(path.c_str(), navParser, 1024)
+NET	lib/Epub/Epub.cpp	1	const bool read = sharedZip ? sharedZip->readFileToStream(path.c_str(), ncxParser, 1024)
 NET	lib/Epub/Epub.cpp	1	const bool read = zip.readFileToStream(contentOpfFilePath.c_str(), parser, 1024, true);
 NET	lib/Epub/Epub.cpp	1	return ZipFile(filepath).readFileToStream(path.c_str(), out, chunkSize, allowEarlyStop);
 NET	lib/KOReaderSync/KOReaderSyncClient.cpp	1	const int httpCode = http.sendRequest("POST", body);
@@ -652,6 +654,7 @@ NET	src/util/PluginHttp.cpp	2	const int status = http.sendRequest(
 NET	src/util/PluginHttp.cpp	3	freeink::SecureHttpClient tmp;
 NET	src/util/PluginHttp.cpp	1	status = http.sendRequest(
 PINS	lib/hal/HalGPIO.cpp	1	pinMode(BAT_GPIO0, INPUT);
+PINS	lib/hal/HalGPIO.cpp	1	pinMode(BoardConfig::ACTIVE.usbDetect, INPUT_PULLUP);
 PINS	lib/hal/HalGPIO.cpp	1	pinMode(UART0_RXD, INPUT);
 PINS	lib/hal/HalPowerManager.cpp	1	gpio_set_direction(XTEINK_C3_GPIO13, GPIO_MODE_OUTPUT);
 PINS	lib/hal/HalPowerManager.cpp	1	gpio_set_level(XTEINK_C3_GPIO13, 0);
@@ -982,7 +985,7 @@ SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	e = sdmmc_read_sec
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	esp_err_t e = sdmmc_card_init(&host, card);
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	if (sdmmc_host_init() != ESP_OK) return false;
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	if (sdmmc_host_init_slot(host.slot, &slot) != ESP_OK) {
-SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	if (sdmmc_read_sectors(static_cast<sdmmc_card_t*>(_card), _dmaBuffer, sector, count) != ESP_OK) return false;
+SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	if (sdmmc_read_sectors(static_cast<sdmmc_card_t*>(_card), _dmaBuffer, sector, count) != ESP_OK) {
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	if (sdmmc_write_sectors(static_cast<sdmmc_card_t*>(_card), _dmaBuffer, sector, count) != ESP_OK) return false;
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	1	return _card ? static_cast<Sector_t>(static_cast<sdmmc_card_t*>(_card)->csd.capacity) : 0;
 SD	sdk:libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp	5	sdmmc_host_deinit();
