@@ -126,6 +126,9 @@ jobs:
             asset: firmware-silkscreen-test.bin
           - env: silkscreen-368-test
             asset: firmware-silkscreen-368-test.bin
+
+          - env: onepage
+            asset: firmware-onepage.bin
     steps:
       - uses: actions/checkout@v6
         with:

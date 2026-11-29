@@ -146,6 +146,9 @@ void HalGPIO::begin(const bool deferTouch) {
 #else
   _deviceType = DeviceType::X4;
 #endif
+  if (BoardConfig::ACTIVE.usbDetect >= 0 && !BoardConfig::ACTIVE.usbDetectActiveHigh) {
+    pinMode(BoardConfig::ACTIVE.usbDetect, INPUT_PULLUP);
+  }
   inputMgr.begin(/*startTouch=*/!deferTouch);
 #if FREEINK_DEVICE_LILYGO
   // inputMgr.begin() has started Wire. BoardT5S3::begin() would reset the buses.
@@ -204,23 +207,18 @@ bool HalGPIO::rawInputActive() {
 #if FREEINK_DEVICE_LILYGO
   if (BoardConfig::ACTIVE.board == BoardConfig::Board::LilyGoT5S3 && BoardT5S3::readButton()) return true;
 #endif
-  // One sample per ladder using the decoder's released rule.
+  // Optional Silkscreen ladders own their pads and released threshold.
   if (BoardConfig::hasAdcLadders()) return inputMgr.adcLadderContact();
-  const int8_t pins[] = {BoardConfig::ACTIVE.input.back, BoardConfig::ACTIVE.input.confirm,
-                         BoardConfig::ACTIVE.input.left, BoardConfig::ACTIVE.input.right,
-                         BoardConfig::ACTIVE.input.up,   BoardConfig::ACTIVE.input.down};
-  for (const int8_t pin : pins) {
-    if (pin >= 0 && digitalRead(pin) == LOW) return true;
+  // XteinkAdcLadder profiles hold ladder button numbers in these fields, not GPIOs.
+  if (BoardConfig::ACTIVE.inputStyle != BoardConfig::InputStyle::XteinkAdcLadder) {
+    const int8_t pins[] = {BoardConfig::ACTIVE.input.back, BoardConfig::ACTIVE.input.confirm,
+                           BoardConfig::ACTIVE.input.left, BoardConfig::ACTIVE.input.right,
+                           BoardConfig::ACTIVE.input.up,   BoardConfig::ACTIVE.input.down};
+    for (const int8_t pin : pins) {
+      if (pin >= 0 && digitalRead(pin) == LOW) return true;
+    }
   }
-  InputManager::ButtonAdcSample g1{}, g2{};
-  inputMgr.readButtonAdc(g1, g2);
-  // ADC ladders idle at the full-scale rail (~4095); Xteink button bands sit below 3900. A decoded key also
-  // counts, for ladder keys that read close to the rail.
-  constexpr int kIdleRailMin = 4000;
-  const auto active = [](const InputManager::ButtonAdcSample& g) {
-    return g.button >= 0 || (g.raw >= 0 && g.raw < kIdleRailMin);
-  };
-  return active(g1) || active(g2);
+  return inputMgr.isAdcLadderPhysicallyPressed();
 }
 
 unsigned long HalGPIO::getHeldTime() const { return inputMgr.getHeldTime(); }
@@ -361,7 +359,7 @@ bool HalGPIO::isUsbConnected() const {
     return BatteryMonitor::chargeStatusLost() ? false : lastUsbConnected;
   }
   if (!deviceIsX3() && BoardConfig::ACTIVE.usbDetect >= 0) {
-    return digitalRead(BoardConfig::ACTIVE.usbDetect) == HIGH;
+    return digitalRead(BoardConfig::ACTIVE.usbDetect) == (BoardConfig::ACTIVE.usbDetectActiveHigh ? HIGH : LOW);
   }
   // X3 uses GPIO20 for I2C, not USB detection. Boards without a digital
   // USB-detect line (e.g. Sticky, whose PWR_IN_VOLT is an analog

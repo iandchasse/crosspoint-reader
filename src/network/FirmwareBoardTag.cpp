@@ -49,6 +49,9 @@
 #define CROSSPOINT_BOARD_NAME "silkscreen-test"
 #elif FREEINK_DEVICE_SILKSCREEN
 #define CROSSPOINT_BOARD_NAME "silkscreen"
+
+#elif FREEINK_DEVICE_ONEPAGE
+#define CROSSPOINT_BOARD_NAME "onepage"
 #else
 #error "FirmwareBoardTag: no FREEINK_DEVICE_* flag set; cannot derive board name"
 #endif

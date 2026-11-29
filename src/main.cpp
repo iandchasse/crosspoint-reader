@@ -789,6 +789,10 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   Frontlight.prepareForSleep();
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 
+  // Light off first: plugin delivery and Sync On Sleep below can hold the device
+  // awake for a long time. SETTINGS.frontlightOn keeps the preference for wake.
+  Frontlight.setOn(false);
+
 #if CROSSPOINT_TEST_SUITE  // no plugins, Bluetooth or loan clock in the hardware test firmware
   (void)unattended;
   // Commit to sleeping before goToSleep() runs the outgoing activity's onExit().
@@ -846,9 +850,6 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   }
 
 #if FREEINK_DEVICE_PICCO
-  // The I2C LED driver keeps its state through deep sleep; switch it off here
-  // (SETTINGS.frontlightOn keeps the preference for restore-on-wake).
-  Frontlight.setOn(false);
   const bool wakeOnHeldButton = holdSleepWhileUsbPowered();
 #else
   const bool wakeOnHeldButton = false;
@@ -1139,8 +1140,7 @@ void setupDisplayAndFonts(bool seamless = false) {
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
 
-  // Discover and load SD card fonts
-  sdFontSystem.begin(renderer);
+  sdFontSystem.begin(renderer, smallFontFamily, ui10FontFamily, ui12FontFamily);
 
   LOG_DBG("MAIN", "Fonts setup");
 }
