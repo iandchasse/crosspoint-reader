@@ -177,3 +177,20 @@ The procedure is [UPSTREAM-SYNC.md](UPSTREAM-SYNC.md); older, hand-written recor
 - crossink/silkscreen-batlog: PlatformIO 1251.53s, app 5845984 bytes, RAM 131968 bytes, 5 compiler warnings.
 - crossink/silkscreen-368: PlatformIO 942.44s, app 5696592 bytes, RAM 126448 bytes, 5 compiler warnings.
 - Verified ten complete flash bundles, matching four-part manifests/offsets, OTA slot bounds, board identities, SHA256 values and archives. The manufacturer4.5-inch Nov27 bundle is retained byte-for-byte (15 held hashes), excluded from rebuild/freeze/deployment changes. All earlier local WIP and new fixes remain uncommitted. No push, PR, website publication or device flashing. Device testing pending. Deferred advisory: parked SD mount failures retain generic recovery text; pre-existing failed-sleep watchdog/frontlight recovery issue recorded separately in the task review record.
+
+## 2026-12-08  SDK +16 (07e4430e), CrossPoint +32 (upstream/develop 59ac4d9f)
+
+- Merged: SDK +16 (07e4430e), CrossPoint +32 (upstream/develop 59ac4d9f). Total 0m18s; census items: 35.
+- Final builds were run separately before the approved source commits, on the exact reviewed source trees.
+- cp:silkscreen-batlog: silkscreen-batlog exit=0 flash=5358362 ram=116052, warnings=0.
+- cp:silkscreen: silkscreen exit=0 flash=5393154 ram=114516, warnings=0.
+- cp:silkscreen-368: silkscreen-368 exit=0 flash=5372098 ram=114204, warnings=0.
+- cp:silkscreen-test: silkscreen-test exit=0 flash=2767554 ram=101804, warnings=0.
+- cp:silkscreen-368-test: silkscreen-368-test exit=0 flash=2733598 ram=101460, warnings=0.
+- cp:silkscreen-750-experimental: silkscreen-750-experimental exit=0 flash=5344383 ram=113988, warnings=0.
+- cp:silkscreen-576-experimental: silkscreen-576-experimental exit=0 flash=5344843 ram=115004, warnings=0.
+- ci:silkscreen-batlog: silkscreen-batlog exit=0 flash=5879917 ram=132032 warnings=5 narrowing=5, warnings=5.
+- ci:silkscreen: silkscreen exit=0 flash=5869881 ram=130456 warnings=5 narrowing=5, warnings=5.
+- ci:silkscreen-368: silkscreen-368 exit=0 flash=5730537 ram=126552 warnings=5 narrowing=5, warnings=5.
+All ten linked-image audits, both no-touch negative controls and the isolated recovery watchdog checks passed.
+- Reviewed: Read the incoming and final census and conflict PR intent. Preserved local power, battery, key and SDK contracts; promoted the owner-tested manufacturer UC8279 alignment/B/W plus X3 AA path for normal 4.26-inch builds. Repaired the isolated CrossInk recovery power/watchdog path and consumed its first wake release. Four initial independent reviews and one targeted follow-up are recorded; affected host checks and all ten final builds/image audits passed. Both historical 4.5-inch experiments remain unchanged. Final synced images still need hardware checks.

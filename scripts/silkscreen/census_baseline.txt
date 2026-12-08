@@ -1,4 +1,4 @@
-# silkscreen sync census; app 2a1378e8, sdk e5fe90a; RULE<TAB>path<TAB>count<TAB>text
+# silkscreen sync census; app 9c93b3e4, sdk 246bee4; RULE<TAB>path<TAB>count<TAB>text
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::awakeCeilingPassed(const unsigned long sleepTimeoutMs) const {
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::backgroundNetworkMustStop(const unsigned long sleepTimeoutMs) {
 AWAKE	lib/hal/HalPowerManager.cpp	1	const unsigned long ceilingMs = awakeCeilingMs(sleepTimeoutMs);
@@ -32,9 +32,11 @@ AWAKE	src/activities/settings/SettingsActivity.cpp	1	SETTINGS.sleepTimeoutMinute
 AWAKE	src/activities/settings/SettingsActivity.cpp	1	if (SETTINGS.sleepTimeoutMinutes >= CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES) {
 AWAKE	src/activities/settings/SettingsActivity.cpp	1	if (setting.valuePtr == &CrossPointSettings::sleepTimeoutMinutes) return SettingsSection::Display;
 AWAKE	src/activities/settings/SettingsActivity.cpp	1	renderer, mappedInput, "SleepTimeoutInterval", StrId::STR_TIME_TO_SLEEP, SETTINGS.sleepTimeoutMinutes,
+AWAKE	src/main.cpp	1	#if defined(CROSSPOINT_NO_AUTO_SLEEP) && CROSSPOINT_NO_AUTO_SLEEP
 AWAKE	src/main.cpp	1	HalPowerManager::awakeCeilingMs(sleepTimeoutMs) / 60000UL);
 AWAKE	src/main.cpp	1	LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
 AWAKE	src/main.cpp	1	allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
+AWAKE	src/main.cpp	1	const unsigned long sleepTimeoutMs = 0;
 AWAKE	src/main.cpp	1	const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
 AWAKE	src/main.cpp	1	if (!awaitingClickWindow && millis() >= allowSleepAt && mappedInputManager.powerSleepRequested()) {
 AWAKE	src/main.cpp	1	if (!governedByTimeout && powerManager.awakeCeilingPassed(sleepTimeoutMs)) {
@@ -138,6 +140,8 @@ LIGHT	lib/hal/HalPowerManager.cpp	1	Frontlight.setOn(false);
 LIGHT	lib/hal/HalPowerManager.cpp	1	const bool lit = Frontlight.isOn() && Frontlight.brightness() > 0;
 LIGHT	lib/hal/HalPowerManager.cpp	1	const bool ready = !lit || (!Frontlight.switchOnPending() && !Frontlight.fault() && !Frontlight.startupBlocked());
 LIGHT	lib/hal/HalPowerManager.cpp	1	const uint16_t light = lit ? 1 + Frontlight.brightness() + (static_cast<uint16_t>(Frontlight.warmth()) << 7) : 0;
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	!FREEINK_CAP_FRONTLIGHT && !FREEINK_CAP_WARMLIGHT),
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	"SILKSCREEN_PANEL_576 has no touch or frontlight hardware");
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	"Silkscreen frontlight needs a reduced legacy brightness range");
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	"Silkscreen frontlight startup bounds must precede its over-voltage trip");
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	#define FREEINK_CAP_WARMLIGHT \
@@ -377,13 +381,13 @@ LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightRestoreOnWake = 1;
 LIGHT	src/CrossPointSettings.h	1	uint8_t frontlightWarmth = 50; // 0 = cool .. 100 = warm
 LIGHT	src/CrossPointSettings.h	1	uint8_t homeButtonDoubleTapAction = static_cast<uint8_t>(HomeButtonAction::ToggleFrontlight);
 LIGHT	src/MappedInputManager.cpp	1	homeAction = HomeButtonAction::ToggleFrontlight;
+LIGHT	src/SettingsList.cpp	1	"frontlightBrightness", StrId::STR_FRONTLIGHT));
 LIGHT	src/SettingsList.cpp	1	"frontlightRestoreOnWake", StrId::STR_CAT_DISPLAY));
 LIGHT	src/SettingsList.cpp	1	#if FREEINK_CAP_WARMLIGHT
-LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn"));
+LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn",
 LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Toggle(StrId::STR_RESTORE_LIGHT_ON_WAKE, &CrossPointSettings::frontlightRestoreOnWake,
-LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::frontlightBrightness,
-LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::frontlightWarmth, {0, 100, 5}, "frontlightWarmth"));
-LIGHT	src/SettingsList.cpp	1	{0, 100, static_cast<uint8_t>(BoardConfig::isSilkscreen() ? 1 : 5)}, "frontlightBrightness"));
+LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_BRIGHTNESS, &CrossPointSettings::frontlightBrightness, {0, 100, static_cast<uint8_t>(BoardConfig::isSilkscreen() ? 1 : 5)},
+LIGHT	src/SettingsList.cpp	1	emit(SettingInfo::Value(StrId::STR_WARMTH, &CrossPointSettings::frontlightWarmth, {0, 100, 5}, "frontlightWarmth",
 LIGHT	src/SettingsList.h	1	#include <HalFrontlight.h>
 LIGHT	src/SettingsList.h	1	if (!BoardConfig::hasHomeKey() && keyFrontlightAvailable()) {
 LIGHT	src/SettingsList.h	2	if (keyFrontlightAvailable()) {
@@ -391,7 +395,9 @@ LIGHT	src/SettingsList.h	1	if (value == CrossPointSettings::PWR_FRONTLIGHT) retu
 LIGHT	src/SettingsList.h	1	inline bool keyFrontlightAvailable() {
 LIGHT	src/SettingsList.h	1	inline int shortPowerButtonToggleFrontlightIndex() {
 LIGHT	src/SettingsList.h	1	return !BoardConfig::hasHomeKey() && keyFrontlightAvailable();
+LIGHT	src/SettingsList.h	1	return !Frontlight.present() || !Frontlight.hasColorTemperature();
 LIGHT	src/SettingsList.h	1	return !Frontlight.present() || slideSwitchOwnsLight();
+LIGHT	src/SettingsList.h	1	return !Frontlight.present();
 LIGHT	src/SettingsList.h	1	return BoardConfig::isSilkscreen() && BoardConfig::hasPwmFrontlight();
 LIGHT	src/SettingsList.h	1	} else if (Frontlight.present()) {
 LIGHT	src/activities/Activity.h	1	virtual bool showsFrontlightNotice() const { return false; }
@@ -520,6 +526,7 @@ LIGHT	src/main.cpp	1	Frontlight.prepareForSleep();
 LIGHT	src/main.cpp	2	Frontlight.setOn(false);
 LIGHT	src/main.cpp	1	Frontlight.setOn(lightOn);
 LIGHT	src/main.cpp	1	Frontlight.setOn(on);
+LIGHT	src/main.cpp	1	Frontlight.setOn(percent > 0);
 LIGHT	src/main.cpp	1	Frontlight.update();
 LIGHT	src/main.cpp	1	Frontlight.updateRestore(display.firstPaintMs());
 LIGHT	src/main.cpp	1	LOG_INF("LIGHT", "Frontlight toggled %s", lightOn ? "on" : "off");
@@ -537,6 +544,7 @@ LIGHT	src/main.cpp	1	if (!Frontlight.present() || (Frontlight.isOn() == on && (S
 LIGHT	src/main.cpp	1	if (!Frontlight.present()) return false;
 LIGHT	src/main.cpp	1	if (!Frontlight.present()) return;
 LIGHT	src/main.cpp	1	if (!activityManager.showsFrontlightNotice() && Frontlight.takeNoLightNotice()) {
+LIGHT	src/main.cpp	1	if (Frontlight.present() && parseSerialNumber(cmd.c_str() + 5, cmd.c_str() + cmd.length(), percent) &&
 LIGHT	src/main.cpp	1	if (Frontlight.present()) cfg |= 1U << 3;
 LIGHT	src/main.cpp	1	if (Frontlight.stringMissing(false) && warmth < 50) warmth = 100;
 LIGHT	src/main.cpp	1	if (Frontlight.stringMissing(true) && warmth >= 50) warmth = 0;
@@ -546,6 +554,7 @@ LIGHT	src/main.cpp	2	if (SETTINGS.frontlightOn != 0) {
 LIGHT	src/main.cpp	1	if (SETTINGS.frontlightRestoreOnWake != 0) cfg |= 1U << 0;
 LIGHT	src/main.cpp	1	if (handleFrontlightTrip()) noticeDue = true;
 LIGHT	src/main.cpp	1	if (mappedInputManager.homeButtonAction() == HomeButtonAction::ToggleFrontlight ||
+LIGHT	src/main.cpp	1	if (percent > 0) Frontlight.setBrightness(static_cast<uint8_t>(percent));
 LIGHT	src/main.cpp	1	if (warmth == SETTINGS.frontlightWarmth) return;
 LIGHT	src/main.cpp	1	in.lit = Frontlight.isOn();
 LIGHT	src/main.cpp	1	in.litPct = Frontlight.brightness();
@@ -816,7 +825,7 @@ PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	pinMode(d.busy, Board
 PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	pinMode(d.busy, d.busyPullDown ? INPUT_PULLDOWN : INPUT);
 PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	pinMode(p.pin, INPUT);
 PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	2	pinMode(pin, OUTPUT);
-PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	3	pinMode(pin, powerPinMode());
+PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	3	pinMode(pin, wakePinMode());
 PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	rtc_gpio_pulldown_dis(g);
 PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	rtc_gpio_pulldown_dis(static_cast<gpio_num_t>(pin));
 PINS	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	rtc_gpio_pulldown_en(g);
@@ -883,7 +892,7 @@ RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	Serial.println(
 RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	Serial.println("[BleHid] begin: NimBLEDevice::init() failed");
 RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	addr = NimBLEAddress(std::string(addrStr), type);
 RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	bool hasHidService(NimBLEClient* client) {
-RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	bool onConnParamsUpdateRequest(NimBLEClient*, const ble_gap_upd_params*) override { return false; }
+RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	bool onConnParamsUpdateRequest(NimBLEClient*, const ble_gap_upd_params* params) override {
 RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	bool setupHid(NimBLEClient* client) {
 RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	class ClientCB : public NimBLEClientCallbacks {
 RADIO	sdk:libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp	1	class ScanCB : public NimBLEScanCallbacks {
@@ -1007,12 +1016,13 @@ SD	src/activities/network/UsbDriveActivity.cpp	1	if (!restartRequested) Storage.
 SD	src/main.cpp	1	if (!Storage.begin()) {
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::hasFrontButtons() const { return !hasTouch() || BoardConfig::ACTIVE.touch.buttonsAlongsideTouch; }
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::hasTouch() const { return inputMgr.hasTouch(); }
-TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const { return inputMgr.isTouchHeldAt(nx, ny); }
+TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const {
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const {
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::wasHomeKeyLongPressed() const { return inputMgr.wasHomeKeyLongPressed(); }
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const {
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const { return inputMgr.wasTouchLongPress(nx, ny); }
 TOUCH	lib/hal/HalGPIO.cpp	1	if (hasTouch()) {
+TOUCH	lib/hal/HalGPIO.cpp	1	return inputMgr.isTouchHeldAt(nx, ny);
 TOUCH	lib/hal/HalGPIO.cpp	1	return inputMgr.isTouchTapCandidate(nx, ny, heldMs);
 TOUCH	lib/hal/HalGPIO.cpp	1	return inputMgr.wasSwipe(nxStart, nyStart, nxEnd, nyEnd);
 TOUCH	lib/hal/HalGPIO.h	1	bool hasTouch() const;
@@ -1054,6 +1064,7 @@ TOUCH	src/MappedInputManager.cpp	1	if (!isPressed(static_cast<Button>(value))) l
 TOUCH	src/MappedInputManager.cpp	1	if ((longPressFiredButtons & bit) != 0 || getHeldTime() < thresholdMs) return false;
 TOUCH	src/MappedInputManager.cpp	2	if (button == Button::Back && wasBackGesture()) return true;
 TOUCH	src/MappedInputManager.cpp	1	if (gpio.wasHomeKeyLongPressed() && homeAction != HomeButtonAction::Ignore) {
+TOUCH	src/MappedInputManager.cpp	1	if (wasLongPressed(Button::Back, HOME_HOLD_MS)) return true;
 TOUCH	src/MappedInputManager.cpp	1	longPressFiredButtons |= bit;
 TOUCH	src/MappedInputManager.cpp	1	return SwipeDir::Down;
 TOUCH	src/MappedInputManager.cpp	1	return SwipeDir::Left;
@@ -1147,6 +1158,7 @@ TOUCH	src/activities/home/FileBrowserActivity.h	1	bool canSwipeDelete(int index)
 TOUCH	src/activities/home/FileBrowserActivity.h	1	void onRowLongPress(int index) override;
 TOUCH	src/activities/home/FileBrowserActivity.h	1	void swipeDelete(int index) override;
 TOUCH	src/activities/home/HomeActivity.cpp	1	const auto swipe = mappedInput.wasSwipe();
+TOUCH	src/activities/home/HomeActivity.cpp	1	if (mappedInput.wasLongPressed(MappedInputManager::Button::Back, MappedInputManager::HOME_HOLD_MS)) return;
 TOUCH	src/activities/home/HomeActivity.cpp	1	if (swipe == MappedInputManager::SwipeDir::Down) {
 TOUCH	src/activities/home/HomeActivity.cpp	1	if (swipe == MappedInputManager::SwipeDir::Up) {
 TOUCH	src/activities/library/LibraryListActivity.cpp	1	closeSwipeDelete();
@@ -1229,9 +1241,13 @@ TOUCH	src/activities/reader/EpubReaderClippingListActivity.cpp	1	void EpubReader
 TOUCH	src/activities/reader/EpubReaderClippingListActivity.h	1	void onRowLongPress(int index) override;
 TOUCH	src/activities/reader/EpubReaderMenuActivity.cpp	1	bool EpubReaderMenuActivity::handleHomeGesture() {
 TOUCH	src/activities/reader/EpubReaderMenuActivity.h	1	bool handleHomeGesture() override;
+TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
 TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	const auto swipe = mappedInput.wasSwipe();
+TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	const bool touch = mappedInput.hasTouch();
+TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	if (mappedInput.wasLongPressed(Button::Confirm, kKeypadHoldMs)) {
 TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	if (swipe == MappedInputManager::SwipeDir::Left) {
 TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	if (swipe == MappedInputManager::SwipeDir::Right) {
+TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	keypadActive = mappedInput.hasTouch();
 TOUCH	src/activities/reader/KOReaderSyncActivity.cpp	2	if (!mappedInput.hasTouch()) {
 TOUCH	src/activities/reader/ReaderActivity.cpp	1	!fromTilt && SETTINGS.longPressButtonBehavior == SETTINGS.CHAPTER_SKIP && heldMs >= ReaderUtils::SKIP_HOLD_MS;
 TOUCH	src/activities/reader/ReaderUtils.h	1	SETTINGS.previousPageGesture == CrossPointSettings::INVERTED_TAP) != rtlBook;
@@ -1267,6 +1283,8 @@ TOUCH	src/activities/settings/BleSettingsActivity.cpp	1	if (view == View::Mappin
 TOUCH	src/activities/settings/BleSettingsActivity.cpp	1	props.inputMask = fui::InputTouch | fui::InputLongPress; // physical buttons stay in loop()
 TOUCH	src/activities/settings/BleSettingsActivity.cpp	1	void BleSettingsActivity::onRowLongPress(const int index) {
 TOUCH	src/activities/settings/BleSettingsActivity.h	1	void onRowLongPress(int index) override;
+TOUCH	src/activities/settings/ButtonRemapActivity.cpp	1	bool ButtonRemapActivity::handleHomeGesture() {
+TOUCH	src/activities/settings/ButtonRemapActivity.h	1	bool handleHomeGesture() override;
 TOUCH	src/activities/settings/FontDownloadActivity.cpp	1	if (mappedInput.wasHomeGesture()) {
 TOUCH	src/activities/settings/SettingsActivity.cpp	1	const bool menu = setting.key && std::strcmp(setting.key, "longPressMenuFunction") == 0;
 TOUCH	src/activities/settings/SettingsActivity.cpp	1	const bool shared = field == &CrossPointSettings::longPressButtonBehavior;
@@ -1314,6 +1332,7 @@ TOUCH	src/components/themes/BaseTheme.cpp	1	const bool showBackButton = backButt
 WAKE	lib/hal/HalDisplay.cpp	1	void HalDisplay::deepSleep() { einkDisplay.deepSleep(); }
 WAKE	lib/hal/HalDisplay.h	1	void deepSleep();
 WAKE	lib/hal/HalGPIO.cpp	1	const auto wakeupCause = esp_sleep_get_wakeup_cause();
+WAKE	lib/hal/HalGPIO.cpp	1	if (pin < 0 || !(esp_sleep_get_ext1_wakeup_status() & (1ULL << pin))) return WakeupReason::Other;
 WAKE	lib/hal/HalPowerManager.cpp	1	esp_light_sleep_start();
 WAKE	lib/hal/HalPowerManager.cpp	1	esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
 WAKE	lib/hal/HalPowerManager.cpp	1	esp_sleep_enable_gpio_wakeup();
@@ -1414,14 +1433,18 @@ WAKE	sdk:libs/hardware/FrontlightManager/src/FrontlightManager.cpp	1	if (pin >= 
 WAKE	sdk:libs/hardware/HapticManager/src/HapticManager.cpp	1	esp_timer_create_args_t args{};
 WAKE	sdk:libs/hardware/HapticManager/src/HapticManager.cpp	1	if (esp_timer_create(&args, &s.timer) != ESP_OK) return false;
 WAKE	sdk:libs/hardware/HapticManager/src/HapticManager.cpp	1	if (esp_timer_start_once(s.timer, boundary - position) != ESP_OK ||
+WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	(esp_sleep_get_ext1_wakeup_status() & (1ULL << wakePin));
+WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1 &&
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	2	gpio_hold_dis(irq);
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	gpio_hold_dis(reset);
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	2	gpio_hold_dis(static_cast<gpio_num_t>(t.powerEnable));
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	2	gpio_hold_dis(static_cast<gpio_num_t>(t.reset));
+WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	gpio_hold_dis(static_cast<gpio_num_t>(wakePin));
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	gpio_hold_en(irq);
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	gpio_hold_en(reset);
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	if (hold) gpio_hold_en(irq);
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	if (t.hibernateInSleep && t.irq >= 0) gpio_hold_dis(static_cast<gpio_num_t>(t.irq));
+WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	rtc_gpio_deinit(static_cast<gpio_num_t>(wakePin));
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	rtc_gpio_init(g);
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	rtc_gpio_pulldown_en(g);
 WAKE	sdk:libs/hardware/InputManager/src/InputManager.cpp	1	rtc_gpio_pullup_dis(g);
@@ -1431,8 +1454,8 @@ WAKE	sdk:libs/hardware/PowerManager/include/PowerManager.h	1	[[noreturn]] static
 WAKE	sdk:libs/hardware/PowerManager/include/PowerManager.h	1	static void armWakeOnPins(uint64_t gpioMask, bool wakeLow = true);
 WAKE	sdk:libs/hardware/PowerManager/src/BatteryLog.cpp	1	in.extWake = deep && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1;
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	abortedSleepRecord.wakeupCause = static_cast<int>(esp_sleep_get_wakeup_cause());
-WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	armWakeOnPins(1ULL << pin, /*wakeLow=*/!powerActiveHigh());
-WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	armWakeOnPins(1ULL << pin, /*wakeLow=*/powerActiveHigh());
+WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	armWakeOnPins(1ULL << pin, /*wakeLow=*/!wakeActiveHigh());
+WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	armWakeOnPins(1ULL << pin, /*wakeLow=*/wakeActiveHigh());
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	const esp_sleep_ext1_wakeup_mode_t lowMode = ESP_EXT1_WAKEUP_ALL_LOW;
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	const esp_sleep_ext1_wakeup_mode_t lowMode = ESP_EXT1_WAKEUP_ANY_LOW;
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	2	deepSleep();
@@ -1448,8 +1471,8 @@ WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	gpio_hold_dis(static_
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	gpio_hold_en(g);
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	gpio_hold_en(static_cast<gpio_num_t>(p.pin));
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	gpio_hold_en(static_cast<gpio_num_t>(powerPinCheckResult.pin));
-WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	if (BoardConfig::ACTIVE.input.powerExternalPull && rtc_gpio_is_valid_gpio(static_cast<gpio_num_t>(pin))) {
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	if (pin >= 0) gpio_hold_en(static_cast<gpio_num_t>(pin));
+WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	rtc_gpio_is_valid_gpio(static_cast<gpio_num_t>(pin))) {
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	rtc_gpio_pulldown_dis(g);
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	rtc_gpio_pulldown_dis(static_cast<gpio_num_t>(pin));
 WAKE	sdk:libs/hardware/PowerManager/src/PowerManager.cpp	1	rtc_gpio_pulldown_en(g);
