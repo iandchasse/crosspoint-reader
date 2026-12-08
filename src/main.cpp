@@ -23,7 +23,13 @@
 #include <VectorFontSupport.h>
 #include <WiFi.h>
 #include <XteinkDetect.h>
+#ifdef CROSSPOINT_PACKED_BUILTIN_FONTS
+#include <BuiltinFontsShared.generated.h>
+#else
+// Builds and runs, but without the shared tables and compact glyph records.
+#warning "share_builtin_tables.py did not run; built-in fonts are unpacked and use more flash"
 #include <builtinFonts/all.h>
+#endif
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <esp_wifi.h>
@@ -31,7 +37,10 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <cerrno>
 #include <cstdarg>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 #include <vector>
@@ -586,18 +595,16 @@ static bool joinWifiForSleep(const bool showPopup) {
   return true;
 }
 
+constexpr pluginevents::DrainLimits SLEEP_DRAIN_LIMITS{4, 15000};
+
 // Plugin-event delivery on the way into deep sleep. sleep.enter is delivered
 // now — over the live connection, or by bringing WiFi up when a plugin
 // subscribes (e.g. fetching a fresh /sleep.bmp so THIS sleep shows it — the
 // drain runs before goToSleep() renders the sleep screen). The connect path
-// is bounded (join deadline + drain event budget), skipped on low battery,
-// and sleep is never blocked on the network: a failed join or delivery just
-// sleeps with the previous image and the queued events retry on the next
-// drain (at-least-once). The caller's WiFi shutdown tears the radio down
-// either way. Deferrable events already queued (reader.exit) ride along in
-// the same drain. An unattended sleep (a wake that got no input,
-// PowerConfig::wakeNoInputTimeoutS) emits and delivers nothing. allowNetwork is
-// false when Bluetooth did not stop in time: the event is queued, the delivery waits.
+// is skipped on low battery or unattended wakes. After joining, the drain
+// shares SLEEP_DRAIN_LIMITS; blocking SDK DNS/TCP can exceed its deadline.
+// Failed events stay queued. The caller owns radio shutdown; allowNetwork
+// is false when Bluetooth did not stop in time.
 static void deliverSleepPluginEvents(const bool unattended, const bool allowNetwork) {
   // Activity-owned state must be queued before sleep.enter and before this
   // same-sleep drain. The hook is idempotent with ordinary activity teardown.
@@ -638,7 +645,7 @@ static void deliverSleepPluginEvents(const bool unattended, const bool allowNetw
     return;
   }
   if (WiFi.status() == WL_CONNECTED) {
-    pluginevents::drain(&renderer);
+    pluginevents::drain(&renderer, 4, SLEEP_DRAIN_LIMITS);
     return;
   }
   // Any connect-flagged queued event justifies the join, not only
@@ -648,7 +655,7 @@ static void deliverSleepPluginEvents(const bool unattended, const bool allowNetw
     LOG_INF("SLP", "Sleep events not delivered: no queued event asks for a connection");
     return;
   }
-  if (joinWifiForSleep(true)) pluginevents::drain(&renderer);
+  if (joinWifiForSleep(true)) pluginevents::drain(&renderer, 4, SLEEP_DRAIN_LIMITS);
 }
 
 // Sync On Sleep: syncs the book the reader was showing. Runs after the sleep
@@ -1566,6 +1573,15 @@ void setup() {
   allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
 }
 
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
+static bool parseSerialNumber(const char* start, const char* end, long& value) {
+  char* next;
+  errno = 0;
+  value = strtol(start, &next, 10);
+  return next != start && next == end && errno != ERANGE && value >= 0;
+}
+#endif
+
 void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
@@ -1582,7 +1598,7 @@ void loop() {
 #endif
 
 #if CROSSPOINT_TEST_SUITE
-  constexpr bool remoteActed = false;  // no Bluetooth page turner in the hardware test firmware
+  bool remoteActed = false;  // no Bluetooth page turner in the hardware test firmware
 #else
   // Bluetooth page turner, before the USB drive's early return: a card handed to USB stops the radio
   // before anything else.
@@ -1597,7 +1613,7 @@ void loop() {
   scene.pageShown = homeShown || remoteContext;
   scene.storageBusy = activityManager.requiresExclusiveStorageLoop();
   scene.wifiOn = WiFi.getMode() != WIFI_MODE_NULL;
-  const bool remoteActed = bleturner::tick(scene);
+  bool remoteActed = bleturner::tick(scene);
 #endif
 
   if (activityManager.requiresExclusiveStorageLoop()) {
@@ -1677,6 +1693,69 @@ void loop() {
         uint8_t* buf = display.getFrameBuffer();
         logSerial.write(buf, bufferSize);
         logSerial.printf("SCREENSHOT_END\n");
+#ifdef CROSSPOINT_SERIAL_TEST_HOOKS
+      } else if (cmd.startsWith("KEY ")) {
+        // CMD:KEY CONFIRM|BACK|HOME|NEXT|PREV: one click, as from a page turner.
+        String key = cmd.substring(4);
+        key.trim();
+        key.toUpperCase();
+        const RemoteButton button = key == "CONFIRM" ? RemoteButton::Confirm
+                                    : key == "BACK"  ? RemoteButton::Back
+                                    : key == "HOME"  ? RemoteButton::Home
+                                    : key == "NEXT"  ? RemoteButton::Next
+                                    : key == "PREV"  ? RemoteButton::Previous
+                                                     : RemoteButton::None;
+        const bool accepted = mappedInputManager.injectRemoteClick(button);
+        remoteActed |= accepted;
+        logSerial.print(accepted ? "KEY_OK\n" : "KEY_ERR\n");
+      } else if (cmd == "LIGHT" || cmd.startsWith("LIGHT ")) {
+        // CMD:LIGHT percent: frontlight brightness, 0 = off. Not saved.
+        long percent;
+        if (Frontlight.present() && parseSerialNumber(cmd.c_str() + 5, cmd.c_str() + cmd.length(), percent) &&
+            percent <= 100) {
+          if (percent > 0) Frontlight.setBrightness(static_cast<uint8_t>(percent));
+          Frontlight.setOn(percent > 0);
+          logSerial.print("LIGHT_OK\n");
+        } else {
+          logSerial.print("LIGHT_ERR\n");
+        }
+      } else if (cmd == "TAP" || cmd.startsWith("TAP ")) {
+        // CMD:TAP fx fy [ms]: touch at a fraction (0..1) of the screen as it is shown, from the
+        // top left, held ms milliseconds (default: lifted on the next loop pass).
+        float fx = -1.0f;
+        float fy = -1.0f;
+        long holdMs = 0;
+        int afterX = 0, afterY = 0;
+        const char* args = cmd.c_str() + 3;
+        const char* end = cmd.c_str() + cmd.length();
+        if (sscanf(args, "%f%n %f%n", &fx, &afterX, &fy, &afterY) == 2 &&
+            isspace(static_cast<unsigned char>(args[afterX])) && fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1 &&
+            (args + afterY == end ||
+             (isspace(static_cast<unsigned char>(args[afterY])) && parseSerialNumber(args + afterY, end, holdMs)))) {
+          // Inverse of GfxRenderer::tapToLogical's orientation mapping.
+          float nx = fx;
+          float ny = fy;
+          switch (renderer.getOrientation()) {
+            case GfxRenderer::Portrait:
+              nx = fy;
+              ny = 1.0f - fx;
+              break;
+            case GfxRenderer::PortraitInverted:
+              nx = 1.0f - fy;
+              ny = fx;
+              break;
+            case GfxRenderer::LandscapeClockwise:
+              nx = 1.0f - fx;
+              ny = 1.0f - fy;
+              break;
+            default:
+              break;
+          }
+          logSerial.print(gpio.injectTap(nx, ny, holdMs) ? "TAP_OK\n" : "TAP_ERR\n");
+        } else {
+          logSerial.print("TAP_ERR\n");
+        }
+#endif
       }
     }
   }
@@ -1727,7 +1806,11 @@ void loop() {
   // the device awake on battery. They count from HalPowerManager's input and
   // client-traffic clocks, not lastActivityTime, which a screen holding
   // auto-sleep off resets on every pass. Each applies on battery only.
+#if defined(CROSSPOINT_NO_AUTO_SLEEP) && CROSSPOINT_NO_AUTO_SLEEP
+  const unsigned long sleepTimeoutMs = 0;
+#else
   const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
+#endif
 
   // Low-battery cutoff (PowerConfig::lowBatteryCutoffMv), at most one reading a
   // second. The divider reads low under the radio's load, so with Wi-Fi on the

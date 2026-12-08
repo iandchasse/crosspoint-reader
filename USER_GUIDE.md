@@ -358,7 +358,6 @@ Side buttons, and Taps and gestures where supported by the device. See the
   - "Refresh" - A short press triggers a manual full-screen refresh, useful for clearing ghosting
   - "Toggle Frontlight" (Silkscreen) - A short press turns the frontlight on or off; a long press turns the device off
 - **Double-Click Power for Light** (X4 Pro, Silkscreen): Double-clicking the power button turns the frontlight on or off. While it is on, a short click waits about half a second for a possible second click before it acts: on Silkscreen every short-click action does, on the X4 Pro "Sleep" and "Confirm". Turn it off for instant short clicks. Hidden while the short click is "Toggle Frontlight", which already toggles the light.
-- **Quick return from links**: Controls whether a short press of the power button acts as Back after following a link or footnote.
 
 #### 3.6.4 System
 
@@ -678,6 +677,8 @@ Once you have opened a book, the button layout changes to facilitate reading.
 The role of the side buttons can be swapped in the **[Controls Settings](#363-controls)**.
 
 If the **Short click** setting is set to "Page Turn", you can also turn to the next page by briefly pressing the Power button.
+
+In EPUB books, page-turn presses made while the screen is still refreshing are remembered, up to four in either direction. When the screen is free they are applied together: the reader goes straight to the page you asked for and draws only that one. Four quick presses can therefore show as two screen updates, the first page and then a jump of three.
 
 ### Chapter Navigation
 

@@ -212,10 +212,12 @@ void loadConfigFile(const std::string& file, Headers& out) {
 int request(freeink::SecureHttpClient* session, const std::string& url, const std::string& method,
             const std::string& body, const Headers& headers, String& out, const size_t maxResponse,
             Headers* responseHeaders, const std::function<bool()>& shouldAbort) {
+  if (shouldAbort && shouldAbort()) return -1;
   WifiPowerSaveGuard psGuard;
   freeink::SecureHttpClient tmp;
   freeink::SecureHttpClient* httpPtr = openClient(session, tmp, url, headers, shouldAbort);
   if (!httpPtr) return -1;
+  if (shouldAbort && shouldAbort()) return -1;
   freeink::SecureHttpClient& http = *httpPtr;
 
   out.remove(0);
@@ -301,10 +303,12 @@ int requestStream(freeink::SecureHttpClient* session, const std::string& url, co
 int requestToFile(freeink::SecureHttpClient* session, const std::string& url, const std::string& method,
                   const std::string& body, const Headers& headers, const char* destPath, const size_t maxResponse,
                   const std::function<bool()>& shouldAbort) {
+  if (shouldAbort && shouldAbort()) return -1;
   WifiPowerSaveGuard psGuard;
   freeink::SecureHttpClient tmp;
-  freeink::SecureHttpClient* httpPtr = openClient(session, tmp, url, headers);
+  freeink::SecureHttpClient* httpPtr = openClient(session, tmp, url, headers, shouldAbort);
   if (!httpPtr) return -1;
+  if (shouldAbort && shouldAbort()) return -1;
   freeink::SecureHttpClient& http = *httpPtr;
 
   int status = -1;
