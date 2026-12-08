@@ -6,6 +6,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "src/MappedInputManager.cpp").read_text()
+keyboard = (ROOT / "src/activities/util/KeyboardEntryActivity.cpp").read_text()
+assert "const auto labels = mappedInput.mapFrontLabels(choosingRow" in keyboard
 mapping = source[source.index("bool MappedInputManager::isNavDirectionSwapped()"):
                  source.index("namespace {", source.index("bool MappedInputManager::mapButton("))]
 mapping += source[source.index("MappedInputManager::Labels MappedInputManager::mapLabels("):
@@ -40,6 +42,7 @@ harness = r"""
 #include <cassert>
 #include <cstdint>
 #include <initializer_list>
+#include <string>
 #include <FreeInkUICore.h>
 namespace fui = freeink::ui;
 namespace BoardConfig {
@@ -162,11 +165,22 @@ int main() {
           assert(labels.btn4 == (swapNav ? previous : next));
           BoardConfig::onePage = true;
           const auto onePageLabels = input.mapLabels("back", "confirm", previous, next);
-          assert(onePageLabels.btn1 == labels.btn1);
-          assert(onePageLabels.btn2 == labels.btn3);
-          assert(onePageLabels.btn3 == labels.btn4);
-          assert(onePageLabels.btn4 == labels.btn2);
+          assert(std::string(onePageLabels.btn1) == labels.btn1);
+          assert(std::string(onePageLabels.btn2) == labels.btn3);
+          assert(std::string(onePageLabels.btn3) == labels.btn4);
+          assert(std::string(onePageLabels.btn4) == labels.btn2);
           BoardConfig::onePage = false;
+
+          // Fixed Left/Right keyboard actions keep their captions in every orientation.
+          for (bool remapped : {false, true}) {
+            SETTINGS.frontButtonLeft = remapped ? 3 : 2;
+            SETTINGS.frontButtonRight = remapped ? 2 : 3;
+            const auto keys = input.mapFrontLabels("back", "select", "up", "down");
+            assert(std::string(keys.btn3) == (remapped ? "down" : "up"));
+            assert(std::string(keys.btn4) == (remapped ? "up" : "down"));
+          }
+          SETTINGS.frontButtonLeft = 2;
+          SETTINGS.frontButtonRight = 3;
           for (uint8_t layout = 0; layout < 5; ++layout) {
             SETTINGS.sideButtonLayout = layout;
             for (int physical = 0; physical < 7; ++physical) {

@@ -2,12 +2,12 @@
 # Deep-sleep guard (docs/silkscreen/PORTING.md, battery-drain rules ZD-01/ZD-02):
 # - the only deep-sleep entry is freeink::PowerManager::deepSleep(), reached from
 #   HalPowerManager on the Arduino loop task;
-# - the only wake source is the power button, armed by PowerManager (ext1 on
-#   Xtensa, the GPIO wake on RISC-V);
+# - the only wake source is a button, armed by PowerManager (ext1 on Xtensa,
+#   GPIO wake on RISC-V); the large Silkscreen profiles use front Right on IO1;
 # - no timer, ULP, touch-pad, ext0, UART or radio wake, no light sleep, no RTC
 #   power-domain override, no ultra-low sleep mode. The one exception is upstream's
 #   RTC_PERIPH override in PowerManager::armWakeOnPins(), allowed only behind the
-#   InputPins::powerExternalPull exemption that keeps Silkscreen's IO18 out of it.
+#   external-bias exemption that keeps Silkscreen's IO18/IO1 out of it.
 # Comment lines are ignored, and so are the lines of an `#if FREEINK_DEVICE_PICCO` arm: no Silkscreen
 # build defines that macro, so the arm is never compiled (upstream's HalPowerManager::holdWhileUsbPowered()
 # light-sleeps for the Picco's USB hold, 2026-10-19). Its #else and #elif arms are compiled for the other

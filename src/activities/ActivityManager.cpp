@@ -145,6 +145,9 @@ void ActivityManager::loop() {
     return;
   }
 
+  // Pause chord input, but allow sleep teardown on its consumed release frame.
+  if (mappedInput.isFrontChordActive() && pendingAction != PendingAction::ReplaceForSleep) return;
+
   // Radio shutdown can defer a screen change after the outgoing activity has released its resources.
   if (currentActivity && pendingAction == PendingAction::None) {
     if (!currentActivity->isHomeActivity() && mappedInput.wasHomeGesture()) {

@@ -15,7 +15,7 @@
 #     applyXteinkDisplayController() or detectXteinkDisplayController() larger than a probe-free image's
 #     (256 bytes cap): the variant's panel is the X3's UC8279d, fixed in its profile, and nothing
 #     identifies it;
-#   - the UC8279d X3 driver (Uc8279Driver) is not linked, so a pass would prove nothing;
+#   - the UC8279d X3 driver or its B/W banks are not linked, so a pass would prove nothing;
 #   - in a test image, the T11 / T12 touch tests are linked, or their no-touch stub is not;
 #   - the image's board tag is not the variant's (silkscreen-368, silkscreen-368-test for the test image).
 #
@@ -35,7 +35,7 @@
 #   - A pattern that matches nothing passes. If the SDK renames a driver function, this audit goes quiet on
 #     the image that links it. build_matrix.sh therefore runs this script on the 4.26" board's silkscreen
 #     image (ELF= and BIN=) after the 3.68" ones, and that run must fail on the touch names, the other
-#     panels' names, the stub cap and the missing UC8279d driver: the control.
+#     panels' names, the stub cap and the missing X3 B/W waveforms: the control.
 #   - A probe that was inlined has no symbol of its own. The stock X3 VER read and the two-pass read are
 #     inlined into freeink::applyXteinkDisplayController() and detectXteinkDisplayController(), so no probe
 #     name finds them (the 3.68" image built before the UC8279d-only change had neither
@@ -49,7 +49,7 @@
 # The nm binary comes from $NM, else from PlatformIO's Xtensa toolchain. ELF=<file> and BIN=<file> name
 # another image than .pio/build/<env>/firmware.{elf,bin}: the negative controls are this script on the 4.26"
 # board's silkscreen and silkscreen-test images, which must fail on the touch driver, the 255-byte
-# resetAndHibernateTouch(), the SSD1677 and UC8279 X4 drivers and the missing UC8279d driver, and on a 3.68"
+# resetAndHibernateTouch(), the SSD1677 and UC8279 X4 drivers and the missing X3 B/W waveforms, and on a 3.68"
 # image built before the UC8279d-only change (the UC8253 driver linked, the stock probe inlined), which must
 # fail on its UC8253 driver symbols.
 set -u
@@ -175,6 +175,17 @@ driver='freeink::Uc8279Driver::'
 count=$(grep -c -F -- "$driver" <<<"$names" || true)
 if [ "${count:-0}" -lt 10 ]; then
   fail "${driver} has ${count:-0} symbols in ${env}, expected the X3 UC8279d driver linked"
+fi
+
+# The 800x480 image now shares the driver class, but not the X3 B/W waveforms.
+for bank in kUc8279X3_BwGc kUc8279X3_BwDu; do
+  if ! grep -q -F "$bank" <<<"$names"; then
+    fail "Missing X3 B/W waveform ${bank} in ${env}"
+  fi
+done
+if hits=$(grep -E 'kUc8279Silkscreen450Bw(Gc|Du)' <<<"$names"); then
+  fail "800x480 manufacturer B/W waveforms are linked into ${env}:"
+  echo "$hits"
 fi
 
 expected_tag="silkscreen-368"

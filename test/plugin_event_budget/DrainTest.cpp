@@ -1,3 +1,4 @@
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <SecureHttpClient.h>
 #include <gtest/gtest.h>
@@ -40,6 +41,7 @@ void setup(const std::vector<std::string>& names, const std::string& deviceJson,
   Storage.files.clear();
   PluginLocations::entries.clear();
   freeink::fakeNow = 0;
+  powerManager = {};
   SecureHttpClient::sends = 0;
   SecureHttpClient::sent.clear();
   SecureHttpClient::beginDelayMs = 0;
@@ -51,6 +53,25 @@ void setup(const std::vector<std::string>& names, const std::string& deviceJson,
     Storage.files[dir + "/events.jsonl"] = outbox;
   }
   pluginevents::refreshSubscriptions();
+}
+
+TEST(PluginDrainBudget, PowerLimitStopsBeforeRequest) {
+  setup({"a"}, manifest, line);
+  powerManager.stop = true;
+  pluginevents::drain(nullptr, 4, {4, 5000});
+  EXPECT_EQ(SecureHttpClient::sends, 0u);
+  EXPECT_EQ(Storage.files["/plugins/a/events.jsonl"], line);
+}
+
+TEST(PluginDrainBudget, PowerLimitDuringDownloadKeepsPreviousFileAndQueue) {
+  setup({"a"}, download, line);
+  Storage.files["/frame.dat"] = "previous bytes";
+  powerManager.stopAtMs = 1000;
+  SecureHttpClient::replies = {{200, "replacement", 1000}};
+  pluginevents::drain(nullptr, 4, {4, 0});
+  EXPECT_EQ(SecureHttpClient::sends, 1u);
+  EXPECT_EQ(Storage.files["/frame.dat"], "previous bytes");
+  EXPECT_EQ(Storage.files["/plugins/a/events.jsonl"], line);
 }
 
 TEST(PluginDrainBudget, FailedAttemptCountsAndKeepsQueue) {

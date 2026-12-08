@@ -33,7 +33,7 @@ PS1 = r'''# Flashes the Silkscreen firmware image "{name}" ({repo} {head}, froze
 # offset 0 (erased flash): this script writes all four pieces, so it fixes that. -AppOnly writes just the boot
 # selector and the app, for a board that already runs a Silkscreen/CrossPoint/CrossInk image.
 #
-# Close any serial monitor first. Plug the board in with USB (hold POWER to wake it if it sleeps).
+# Close any serial monitor first. Plug the board in with USB (press the configured wake button if it sleeps).
 #
 # Run it from any folder:
 #   powershell -ExecutionPolicy Bypass -File .\flash-{name}.ps1

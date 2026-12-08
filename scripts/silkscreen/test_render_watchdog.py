@@ -696,7 +696,7 @@ def source_controls() -> int:
         "include ungated": {PROGRESS_HEADER: mutate(files[PROGRESS_HEADER], '#if FREEINK_CAP_POWER_POLICY\n#include "RenderWatchdog.h"\n#endif\n',
                                                    '#include "RenderWatchdog.h"\n')},
         "caller include removed": {home: mutate(files[home], '#include "util/RenderWatchdogProgress.h"', "")},
-        "cover loop without progress": {home: drop_after(files[home], "void HomeActivity::loadRecentCovers(", "watchdogProgress();")},
+        "cover loop without progress": {home: drop_after(files[home], "bool HomeActivity::loadRecentCovers(", "watchdogProgress();")},
     }
     for name, changed in progress_controls.items():
         problems = check_progress({**files, **changed})

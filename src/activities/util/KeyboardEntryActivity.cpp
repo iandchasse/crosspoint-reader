@@ -148,6 +148,9 @@ void KeyboardEntryActivity::onEnter() {
   passwordVisible = false;
   selRow = 0;
   selCol = 0;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  buttonFocus = ButtonFocus::Rows;
+#endif
   delPressCount = 0;
   hintVisible = false;
   hintShowTime = 0;
@@ -530,6 +533,9 @@ fui::Rect KeyboardEntryActivity::keyboardRect() const {
 }
 
 void KeyboardEntryActivity::loop() {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  RenderLock lock(*this);
+#endif
   int tx = 0;
   int ty = 0;
 
@@ -577,6 +583,38 @@ void KeyboardEntryActivity::loop() {
       return;
     }
   }
+
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  if (!cursorMode && buttonFocus == ButtonFocus::Rows) {
+    const auto moveRow = [this](int delta) {
+      moveSelectionRow(delta);
+      selCol = 0;
+      requestUpdate();
+    };
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [&] { moveRow(-1); });
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [&] { moveRow(1); });
+    if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
+      confirmHeld = true;
+      confirmLongHandled = false;
+    }
+    if (confirmHeld && !confirmLongHandled && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+        mappedInput.getHeldTime() > LONG_PRESS_MS) {
+      cursorMode = true;
+      confirmLongHandled = true;
+      hintVisible = true;
+      hintShowTime = millis();
+      requestUpdate();
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      if (confirmHeld && !confirmLongHandled) buttonFocus = ButtonFocus::Keys;
+      confirmHeld = confirmLongHandled = false;
+      requestUpdate();
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) onCancel();
+    return;
+  }
+#endif
 
   if (!cursorMode && mappedInput.wasPressed(MappedInputManager::Button::Up)) {
     upHeld = true;
@@ -687,7 +725,7 @@ void KeyboardEntryActivity::loop() {
   }
 
   const fui::KeyboardKey* selKey = selectedKey();
-  const bool selectedDel = selKey && selKey->value == fui::QWERTY_KEY_BACKSPACE;
+  const bool selectedDel = !cursorMode && selKey && selKey->value == fui::QWERTY_KEY_BACKSPACE;
 
   if (confirmHeld && !confirmLongHandled && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() > DEL_LONG_PRESS_MS && selectedDel) {
@@ -696,7 +734,7 @@ void KeyboardEntryActivity::loop() {
     requestUpdate();
   }
 
-  if (confirmHeld && !confirmLongHandled && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+  if (!cursorMode && confirmHeld && !confirmLongHandled && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() > LONG_PRESS_MS) {
     if (!selectedDel && clearAllOrAltOnSelected()) {
       requestUpdate();
@@ -713,12 +751,29 @@ void KeyboardEntryActivity::loop() {
       passwordVisible = !passwordVisible;
       requestUpdate();
     }
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    else if (confirmHeld && !confirmLongHandled && cursorMode) {
+      cursorMode = false;
+      passwordVisible = togglePos = false;
+      buttonFocus = ButtonFocus::Rows;
+      selCol = 0;
+      requestUpdate();
+    }
+#endif
     confirmHeld = false;
     confirmLongHandled = false;
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    cursorMode = false;
+    passwordVisible = togglePos = false;
+    buttonFocus = ButtonFocus::Rows;
+    selCol = 0;
+    requestUpdate();
+#else
     onCancel();
+#endif
   }
 
   if (hintVisible && !cursorMode && millis() - hintShowTime > 4000) {
@@ -917,7 +972,16 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   auto drawTip = [&](const char* tip, int y) { renderer.drawCenteredText(SMALL_FONT_ID, y, tip, true); };
 
   // Reserve the Clear Text row even when the entry is empty.
-  const int tipCount = cursorMode ? 1 : urlPanel ? 3 : symbols ? 2 : 3 + (inputType == InputType::Url ? 1 : 0);
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  const bool choosingRow = !cursorMode && buttonFocus == ButtonFocus::Rows;
+#else
+  constexpr bool choosingRow = false;
+#endif
+  const int tipCount = choosingRow  ? 2
+                       : cursorMode ? 1
+                       : urlPanel   ? 3
+                       : symbols    ? 2
+                                    : 3 + (inputType == InputType::Url ? 1 : 0);
   const int tipsHeight = (tipCount + 1) * tipsLh;
   // Reserve cursor instructions even for an empty field; passwords need a second row.
   const int tipsTop = underlineBottom + (cursorMode ? (isPassword ? 2 : 1) * tipsLh : 0);
@@ -926,39 +990,44 @@ void KeyboardEntryActivity::render(RenderLock&&) {
     int y = tipsTop + (kbRect.y - tipsTop - tipsHeight) / 2;
     drawTip(tr(STR_KB_TIPS), y);
     y += tipsLh;
-    if (!cursorMode) {
-      drawTip(tr(STR_KB_HINT_EDIT_ENTRY), y);
-      y += tipsLh;
-    }
-    if (cursorMode) {
-      drawTip(tr(STR_KB_HINT_RETURN_KEYBOARD), y);
-    } else if (urlPanel) {
-      drawTip(tr(STR_KB_HINT_EXIT_URL_MODE), y);
-      y += tipsLh;
-      if (!text.empty()) {
-        drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
-      }
-    } else if (symbols) {
-      if (!text.empty()) {
-        drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
-      }
+    if (choosingRow) {
+      drawTip(tr(STR_KB_FRONT_ROW_HINT), y);
+      drawTip(tr(STR_KB_FRONT_EDIT_HINT), y + tipsLh);
     } else {
-      const char* altCharTip;
-      if (inputType == InputType::Url) {
-        altCharTip = tr(STR_KB_HINT_SECONDARY_CHAR);
-      } else if (shifted) {
-        altCharTip = tr(STR_KB_HINT_LOWER_SECONDARY);
-      } else {
-        altCharTip = tr(STR_KB_HINT_UPPER_SECONDARY);
-      }
-      drawTip(altCharTip, y);
-      y += tipsLh;
-      if (inputType == InputType::Url) {
-        drawTip(tr(STR_KB_HINT_URL_SNIPPETS), y);
+      if (!cursorMode) {
+        drawTip(mappedInput.hasOnlyFrontButtons() ? tr(STR_KB_FRONT_KEYS_HINT) : tr(STR_KB_HINT_EDIT_ENTRY), y);
         y += tipsLh;
       }
-      if (!text.empty()) {
-        drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
+      if (cursorMode) {
+        drawTip(mappedInput.hasOnlyFrontButtons() ? tr(STR_KB_FRONT_RETURN_HINT) : tr(STR_KB_HINT_RETURN_KEYBOARD), y);
+      } else if (urlPanel) {
+        drawTip(tr(STR_KB_HINT_EXIT_URL_MODE), y);
+        y += tipsLh;
+        if (!text.empty()) {
+          drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
+        }
+      } else if (symbols) {
+        if (!text.empty()) {
+          drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
+        }
+      } else {
+        const char* altCharTip;
+        if (inputType == InputType::Url) {
+          altCharTip = tr(STR_KB_HINT_SECONDARY_CHAR);
+        } else if (shifted) {
+          altCharTip = tr(STR_KB_HINT_LOWER_SECONDARY);
+        } else {
+          altCharTip = tr(STR_KB_HINT_UPPER_SECONDARY);
+        }
+        drawTip(altCharTip, y);
+        y += tipsLh;
+        if (inputType == InputType::Url) {
+          drawTip(tr(STR_KB_HINT_URL_SNIPPETS), y);
+          y += tipsLh;
+        }
+        if (!text.empty()) {
+          drawTip(tr(STR_KB_HINT_CLEAR_TEXT), y);
+        }
       }
     }
   }
@@ -990,6 +1059,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   // The key cursor shows wherever keys can move it.
   props.selectedIndex =
       (cursorMode || !mappedInput.hasFrontButtons()) ? -1 : static_cast<int16_t>(selectedLogicalIndex());
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  props.inactiveSelection = buttonFocus == ButtonFocus::Rows;
+#endif
   // The 12-column Arabic rows need the smaller font for wide isolated letters.
   props.labelText.font = layoutId == fui::KeyboardLayoutId::ArabicAr && !symbols ? fui::GfxRendererTarget::FONT_SMALL
                                                                                  : fui::GfxRendererTarget::FONT_BODY;
@@ -1005,10 +1077,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   interactions.publish();
   interactionsReady = true;
 
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
+  const auto labels = mappedInput.mapFrontLabels(choosingRow ? tr(STR_CANCEL) : tr(STR_BACK), tr(STR_SELECT),
+                                                 choosingRow ? tr(STR_DIR_UP) : tr(STR_DIR_LEFT),
+                                                 choosingRow ? tr(STR_DIR_DOWN) : tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
-  GUI.drawSideButtonHints(renderer, ">", "<");
+  if (!mappedInput.hasOnlyFrontButtons()) GUI.drawSideButtonHints(renderer, ">", "<");
 
   renderer.displayBuffer();
 }

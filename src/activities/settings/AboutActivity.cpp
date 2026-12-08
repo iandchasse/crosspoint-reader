@@ -84,29 +84,6 @@ std::string formatBytes(const uint64_t bytes) {
   return buf;
 }
 
-// Chip part numbers, not user prose — deliberately untranslated.
-const char* displayControllerName(const BoardConfig::DisplayController c) {
-  switch (c) {
-    case BoardConfig::DisplayController::SSD1677:
-      return "SSD1677";
-    case BoardConfig::DisplayController::UC8253:
-      return "UC8253";
-    case BoardConfig::DisplayController::ED2208:
-      return "ED2208";
-    case BoardConfig::DisplayController::LgfxEpd:
-      return "LovyanGFX EPD";
-    case BoardConfig::DisplayController::IT8951:
-      return "IT8951";
-    case BoardConfig::DisplayController::UC8279:
-      return "UC8279";
-    case BoardConfig::DisplayController::UC8179:
-      return "UC8179";
-    case BoardConfig::DisplayController::UC8279C:
-      return "UC8279C";
-  }
-  return "?";
-}
-
 const char* touchControllerName(const BoardConfig::TouchController c) {
   switch (c) {
     case BoardConfig::TouchController::None:
@@ -166,7 +143,7 @@ void AboutActivity::onEnter() {
   // Sticky) can run another driver, and the driver knows which.
   const char* liveController = display.controllerName();
   rowValues_[ITEM_DISPLAY] =
-      liveController ? liveController : displayControllerName(BoardConfig::ACTIVE.displayController);
+      liveController ? liveController : BoardConfig::controllerPartName(BoardConfig::ACTIVE.displayController);
 #if FREEINK_DEVICE_PICCO
   const char* panel = display.panelName();
   rowValues_[ITEM_PANEL] = panel ? panel : "Unknown";

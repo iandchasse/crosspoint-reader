@@ -13,11 +13,14 @@ regular 4.26-inch and 3.68-inch images in either direction. Use the full USB fla
 bundle for the initial switch of panel family. Disconnect cell and USB before
 swapping panels, as the panel supply remains live during deep sleep.
 
-The SDK derives the profile from Silkscreen: keys, battery estimator/cutoff,
+The SDK derives the profile from Silkscreen: battery estimator/cutoff,
 RTC, SDMMC, pin parking, radio limits and sleep policy remain the board's.
 The controller is fixed, with no probe or retained probe verdict. SPI is 10 MHz
 and BUSY is active-low. This environment compiles out touch and frontlight;
-use keys. It retains the existing 800×480 layout and font settings.
+use the four front keys, with no side or power button. Physical Right wakes
+the device; its wake contact is consumed until release. See
+[four-button controls](FOUR-BUTTON-CONTROLS.md) for the keyboard and Sleep menu.
+It retains the existing 800×480 layout and font settings.
 
 The panel path adapts `Gdey075t7Driver` from
 [Free-Ink PR #80](https://github.com/Free-Ink/freeink-sdk/pull/80), pinned at

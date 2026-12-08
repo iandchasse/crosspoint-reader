@@ -59,6 +59,10 @@ class HomeActivity final : public Activity {
     if (item == HomeMenuItem::FILE_TRANSFER || item == HomeMenuItem::OPDS_BROWSER) return i;
     ++i;
     if (item == HomeMenuItem::SETTINGS_MENU) return i;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    ++i;
+    if (item == HomeMenuItem::SLEEP) return i;
+#endif
     return 0;
   }
 
@@ -69,7 +73,10 @@ class HomeActivity final : public Activity {
     if (idx == i++) return HomeMenuItem::LIBRARY;
     if (slot != HomeMenuItem::NONE && idx == i++) return slot;
     if (idx == i++) return HomeMenuItem::FILE_TRANSFER;
-    if (idx == i) return HomeMenuItem::SETTINGS_MENU;
+    if (idx == i++) return HomeMenuItem::SETTINGS_MENU;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    if (idx == i) return HomeMenuItem::SLEEP;
+#endif
     return HomeMenuItem::NONE;
   }
   void onRecentBookSelected(const std::string& path);

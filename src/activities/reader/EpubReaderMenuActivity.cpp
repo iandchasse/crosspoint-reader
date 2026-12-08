@@ -104,6 +104,10 @@ void EpubReaderMenuActivity::buildMenuItems(std::vector<MenuItem>& items, const 
   }
   items.push_back({MenuAction::DELETE_CACHE, StrId::STR_DELETE_CACHE});
   items.push_back({MenuAction::TEXT_SETTINGS, StrId::STR_TEXT_SETTINGS});
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  items.push_back({MenuAction::REFRESH, StrId::STR_FORCE_REFRESH});
+  items.push_back({MenuAction::SLEEP, StrId::STR_SLEEP_SHORTCUT});
+#endif
 }
 
 void EpubReaderMenuActivity::toggleBluetooth() {

@@ -4,6 +4,13 @@
 
 #include <cstring>
 
+#if CROSSPOINT_SILKSCREEN_SSD1677_TEST
+static_assert(FREEINK_SILKSCREEN_426 && FREEINK_DEVICE_COUNT == 1 &&
+                  BoardConfig::DEFAULT_DEVICE.displayController == BoardConfig::DisplayController::SSD1677 &&
+                  BoardConfig::DEFAULT_DEVICE.displayProbe.forced,
+              "SSD1677 test tag requires the standard Silkscreen profile forced to SSD1677");
+#endif
+
 // The board name derives from the FREEINK_DEVICE_* build flags so every env
 // (and any fork built from this source) is tagged automatically. The combined
 // X3/X4 ESP32-C3 binary is one compatibility class, tagged "x4".
@@ -37,6 +44,17 @@
 #define CROSSPOINT_BOARD_NAME "delink"
 #elif FREEINK_SILKSCREEN_750
 #define CROSSPOINT_BOARD_NAME "silkscreen-750"
+#elif FREEINK_SILKSCREEN_576
+#define CROSSPOINT_BOARD_NAME "silkscreen-576"
+#elif FREEINK_SILKSCREEN_450_UC8179
+// Compact diagnostic tags fit the existing OTA asset-name buffers.
+#define CROSSPOINT_BOARD_NAME "silk-450-uc8179"
+#elif FREEINK_SILKSCREEN_450_SSD2677
+#define CROSSPOINT_BOARD_NAME "silk-450-ssd2677"
+#elif FREEINK_SILKSCREEN_450_UC8279
+#define CROSSPOINT_BOARD_NAME "silk-450-uc8279"
+#elif CROSSPOINT_SILKSCREEN_SSD1677_TEST
+#define CROSSPOINT_BOARD_NAME "silk-ssd1677"
 #elif FREEINK_SILKSCREEN_368 && CROSSPOINT_TEST_SUITE
 // The Silkscreen 3.68" panel variant is a board class of its own: OTA and the SD update refuse an image
 // built for the 4.26" panel, and the other way round. Its test firmware has a tag of its own too.

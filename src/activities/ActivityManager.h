@@ -1,5 +1,5 @@
 #pragma once
-
+#include <BoardConfig.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
@@ -18,7 +18,7 @@
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU };
+enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, SLEEP };
 
 /**
  * ActivityManager
@@ -123,6 +123,17 @@ class ActivityManager {
   bool remoteShortcut(bool readerMenu);
   bool showsFrontlightNotice() const;
   bool handleForcedRefresh();
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  enum class SystemAction : uint8_t { None, Sleep, Refresh };
+  void requestSystemAction(SystemAction action) {
+    if (systemAction != SystemAction::Sleep) systemAction = action;
+  }
+  SystemAction takeSystemAction() {
+    const auto action = systemAction;
+    systemAction = SystemAction::None;
+    return action;
+  }
+#endif
   bool skipLoopDelay() const;
   ScreenshotInfo getScreenshotInfo() const;
   void prepareForSleep();
@@ -134,6 +145,12 @@ class ActivityManager {
   // Trigger a render and block until it completes.
   // Must NOT be called from the render task or while holding a RenderLock.
   void requestUpdateAndWait();
+
+ private:
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  // Main-loop only; menu callbacks queue work for main.cpp's sleep/refresh owner.
+  SystemAction systemAction = SystemAction::None;
+#endif
 };
 
 extern ActivityManager activityManager;  // singleton, to be defined in main.cpp

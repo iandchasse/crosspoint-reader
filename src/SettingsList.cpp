@@ -209,7 +209,7 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
            .withWebHidden());
 
   // --- System ---
-#if FREEINK_DEVICE_SILKSCREEN && !FREEINK_SILKSCREEN_368
+#if FREEINK_DEVICE_SILKSCREEN && !FREEINK_SILKSCREEN_368 && !FREEINK_SILKSCREEN_576
   emit(SettingInfo::Toggle(StrId::STR_STANDARD_HALF_REFRESH, &CrossPointSettings::standardHalfRefresh,
                            "standardHalfRefresh", StrId::STR_CAT_SYSTEM));
 #endif

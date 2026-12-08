@@ -1,4 +1,5 @@
 #pragma once
+#include <BoardConfig.h>
 
 #include <array>
 #include <string>
@@ -63,5 +64,5 @@ class CoverGridHomeUi final : public UiAppHost {
   freeink::ui::CoverGridProps grid;
   freeink::ui::Rect gridBounds{};
   freeink::ui::TabBarProps tabs;
-  std::array<freeink::ui::TabItem, 5> tabItems;
+  std::array<freeink::ui::TabItem, 5 + FREEINK_SILKSCREEN_FRONT_KEYS_ONLY> tabItems;
 };

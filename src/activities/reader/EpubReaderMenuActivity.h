@@ -1,4 +1,5 @@
 #pragma once
+#include <BoardConfig.h>
 #include <Epub.h>
 #include <I18n.h>
 
@@ -30,7 +31,11 @@ class EpubReaderMenuActivity final : public UiListActivity {
     GO_HOME,
     SYNC,
     DELETE_CACHE,
-    DICTIONARY
+    DICTIONARY,
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    SLEEP,
+    REFRESH,
+#endif
   };
 
   struct MenuItem {
@@ -57,7 +62,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   // fixed-capacity array avoids any heap allocation for the row list. Labels
   // are set once in the constructor (buildMenuRowItems()); buildScreen()
   // only refreshes rows whose values reflect live state.
-  static constexpr size_t MAX_MENU_ITEMS = 19;
+  static constexpr size_t MAX_MENU_ITEMS = 19 + 2 * FREEINK_SILKSCREEN_FRONT_KEYS_ONLY;
   freeink::ui::ListItem menuRowItems[MAX_MENU_ITEMS]{};
   void buildMenuRowItems();
 

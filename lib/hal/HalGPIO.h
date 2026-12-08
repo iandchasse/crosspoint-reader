@@ -101,6 +101,10 @@ class HalGPIO {
   bool wasAnyPressed() const;
   bool wasReleased(uint8_t buttonIndex) const;
   bool wasAnyReleased() const;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  bool wasBackConfirmChord() const;
+  bool isFrontChordActive() const;
+#endif
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
   // True when any button contact is closed right now, read straight from the

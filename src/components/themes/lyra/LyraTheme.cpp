@@ -1,5 +1,6 @@
 #include "LyraTheme.h"
 
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
@@ -153,7 +154,7 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
 }
 
 void LyraTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const {
-  if (!gpio.hasFrontButtons()) {
+  if (!gpio.hasFrontButtons() || FREEINK_SILKSCREEN_FRONT_KEYS_ONLY) {
     return;
   }
 
@@ -330,11 +331,20 @@ void LyraTheme::drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) c
 void LyraTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
-  for (int i = 0; i < buttonCount; ++i) {
+  int firstRow = 0;
+  int endRow = buttonCount;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  const int rowStep = LyraMetrics::values.menuRowHeight + LyraMetrics::values.menuSpacing;
+  const int pageItems = std::max(1, (rect.height + LyraMetrics::values.menuSpacing) / rowStep);
+  firstRow = (std::max(0, selectedIndex) / pageItems) * pageItems;
+  endRow = std::min(buttonCount, firstRow + pageItems);
+#endif
+  for (int i = firstRow; i < endRow; ++i) {
     int tileWidth = rect.width - LyraMetrics::values.contentSidePadding * 2;
-    Rect tileRect = Rect{rect.x + LyraMetrics::values.contentSidePadding,
-                         rect.y + i * (LyraMetrics::values.menuRowHeight + LyraMetrics::values.menuSpacing), tileWidth,
-                         LyraMetrics::values.menuRowHeight};
+    Rect tileRect =
+        Rect{rect.x + LyraMetrics::values.contentSidePadding,
+             rect.y + (i - firstRow) * (LyraMetrics::values.menuRowHeight + LyraMetrics::values.menuSpacing), tileWidth,
+             LyraMetrics::values.menuRowHeight};
 
     const bool selected = selectedIndex == i;
 

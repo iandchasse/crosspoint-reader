@@ -15,6 +15,7 @@
 #include <Xtc.h>
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <vector>
 
@@ -31,6 +32,9 @@
 
 int HomeActivity::getMenuItemCount() const {
   int count = 4;  // File Browser, Library, File transfer, Settings
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  ++count;  // Sleep remains reachable without a power key.
+#endif
   if (!recentBooks.empty()) {
     count += recentBooks.size();
   }
@@ -380,6 +384,11 @@ void HomeActivity::loop() {
       case HomeMenuItem::SETTINGS_MENU:
         onSettingsOpen();
         break;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+      case HomeMenuItem::SLEEP:
+        activityManager.requestSystemAction(ActivityManager::SystemAction::Sleep);
+        break;
+#endif
       default:
         break;
     }
@@ -414,6 +423,9 @@ void HomeActivity::loop() {
   // Back is otherwise unused on the home menu: open the most recently read
   // book directly (recentBooks is most-recent-first and already pruned of
   // files missing from the SD card).
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  if (mappedInput.wasLongPressed(MappedInputManager::Button::Back, MappedInputManager::HOME_HOLD_MS)) return;
+#endif
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading && !recentBooks.empty()) {
     onRecentBookSelected(recentBooks[0].path);
     return;
@@ -430,12 +442,11 @@ void HomeActivity::loop() {
       activateSelection();
       return;
     }
-    // Side page buttons walk the covers, front Left/Right walk the tabs
-    // (selectorIndex is flat: books first, then the tab items). A press while
-    // selection sits in the other band jumps into this band first.
+    // Side buttons keep the cover shortcut; front keys reach every book and tab.
     const int bookCount = static_cast<int>(recentBooks.size());
     const auto cycleBand = [this](const int base, const int count, const int dir) {
       if (count <= 0) return;
+      RenderLock lock(*this);
       int idx = selectorIndex - base;
       if (idx < 0 || idx >= count) {
         idx = dir > 0 ? 0 : count - 1;
@@ -449,13 +460,15 @@ void HomeActivity::loop() {
                                          [&cycleBand, bookCount] { cycleBand(0, bookCount, -1); });
     buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down},
                                          [&cycleBand, bookCount] { cycleBand(0, bookCount, +1); });
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this, &cycleBand] {
-      const int bookCount = static_cast<int>(recentBooks.size());
-      cycleBand(bookCount, getMenuItemCount() - bookCount, -1);
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this, menuCount] {
+      RenderLock lock(*this);
+      selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
+      requestUpdate();
     });
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this, &cycleBand] {
-      const int bookCount = static_cast<int>(recentBooks.size());
-      cycleBand(bookCount, getMenuItemCount() - bookCount, +1);
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this, menuCount] {
+      RenderLock lock(*this);
+      selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
+      requestUpdate();
     });
     return;
   }
@@ -530,8 +543,7 @@ void HomeActivity::render(RenderLock&&) {
       renderer.clearScreen();
       coverGridUi->setSelection(selectorIndex);
       UITheme::getInstance().drawCoverGridHome(*coverGridUi);
-      // Front Left/Right walk the tabs, so their hints read Left/Right; the
-      // side page buttons (unhinted) walk the covers.
+      // Front keys walk all books and tabs; side buttons keep the cover shortcut.
       const auto labels = mappedInput.mapLabels(hasContinueReading ? tr(STR_RESUME) : "", tr(STR_SELECT),
                                                 tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -590,28 +602,36 @@ void HomeActivity::render(RenderLock&&) {
                           recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
                           std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
 
-  // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
-                                        tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
-
-  if (slotItem() != HomeMenuItem::NONE) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);
-  }
-
+  // Bounded render storage: continue, four main rows, optional slot, optional sleep.
+  constexpr size_t MENU_ROW_CAPACITY = 6 + FREEINK_SILKSCREEN_FRONT_KEYS_ONLY;
+  std::array<const char*, MENU_ROW_CAPACITY> menuItems{};
+  std::array<UIIcon, MENU_ROW_CAPACITY> menuIcons{};
+  size_t menuRows = 0;
+  const auto addRow = [&](const char* label, UIIcon icon) {
+    menuItems[menuRows] = label;
+    menuIcons[menuRows++] = icon;
+  };
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
-    // Insert Continue Reading at the top if enabled in theme
-    menuItems.insert(menuItems.begin(), tr(STR_CONTINUE_READING));
-    menuIcons.insert(menuIcons.begin(), Book);
+    addRow(tr(STR_CONTINUE_READING), Book);
   }
+  addRow(tr(STR_BROWSE_FILES), Folder);
+  addRow(tr(STR_LIBRARY), Library);
+  if (slotItem() != HomeMenuItem::NONE)
+    addRow(hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER), hasPlugins ? Plugins : Book);
+  addRow(tr(STR_FILE_TRANSFER), Transfer);
+  addRow(tr(STR_SETTINGS_TITLE), Settings);
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  addRow(tr(STR_SLEEP_SHORTCUT), None);
+#endif
 
+  const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
+  int menuHeight = pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
+                                 metrics.homeMenuTopOffset + metrics.buttonHintsHeight);
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  menuHeight = pageHeight - metrics.buttonHintsHeight - menuTop;
+#endif
   GUI.drawButtonMenu(
-      renderer,
-      Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
-           pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
-                         metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
-      static_cast<int>(menuItems.size()),
+      renderer, Rect{content.x, menuTop, content.width, menuHeight}, static_cast<int>(menuRows),
       metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
       [&menuItems](int index) { return std::string(menuItems[index]); },
       [&menuIcons](int index) { return menuIcons[index]; });

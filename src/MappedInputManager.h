@@ -18,6 +18,7 @@ enum class ScreenEdge : uint8_t;
 
 class MappedInputManager {
  public:
+  static constexpr unsigned long HOME_HOLD_MS = 1000;
   enum class Button {
     Back,
     Confirm,
@@ -51,6 +52,13 @@ class MappedInputManager {
   // current action remains available for immediate Home cancellation.
   void update(bool deferHomeButtonAction = false) const;
   bool powerSleepClick() const { return powerSleepFrame; }
+  bool isFrontChordActive() const {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    return gpio.isFrontChordActive();
+#else
+    return false;
+#endif
+  }
   bool wasPowerSingleClick() const {
     return powerSingleClickFrame || (wasReleased(Button::Power) && wasShortPowerReleased());
   }
@@ -93,6 +101,13 @@ class MappedInputManager {
   // Physical navigation keys are fitted (HalGPIO::hasFrontButtons): key hints and
   // key help text key off this, since a touch board may keep its keys.
   bool hasFrontButtons() const;
+  bool hasOnlyFrontButtons() const {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    return true;
+#else
+    return false;
+#endif
+  }
   bool wasScreenTapped(int& x, int& y) const;
   // Immediate press edge for drag handles, without the row-selection dwell.
   bool wasScreenTouchPressed(int& x, int& y) const;
@@ -147,6 +162,8 @@ class MappedInputManager {
   bool wasLightPanelGesture() const;
   unsigned long getHeldTime() const;
   Labels mapLabels(const char* back, const char* confirm, const char* previous, const char* next) const;
+  // Fixed logical roles: retain front-button remapping without an orientation swap.
+  Labels mapFrontLabels(const char* back, const char* confirm, const char* left, const char* right) const;
   // Maps four screen-direction labels onto the two physical front-button roles
   // using the same live-orientation transform as ScreenLeft/Right/Up/Down.
   Labels mapDirectionalLabels(const char* back, const char* confirm, const char* left, const char* right,
@@ -171,7 +188,6 @@ class MappedInputManager {
 
   Button mapScreenDirection(Button button) const;
   bool areSidePageButtonsSwapped() const;
-  Labels mapFrontLabels(const char* back, const char* confirm, const char* left, const char* right) const;
   bool mapButton(Button button, bool (HalGPIO::*fn)(uint8_t) const) const;
   // SDK edge classification (fui::edgeSwipe) + the shared decode/held-time
   // bookkeeping; the wrappers below give each edge its board meaning.
@@ -200,4 +216,10 @@ class MappedInputManager {
   mutable unsigned long touchHeldOverrideAt = 0;
   mutable uint16_t longPressFiredButtons = 0;
   mutable uint16_t suppressedReleaseButtons = 0;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  void updateFrontContact() const;
+  mutable uint8_t frontContactState = 0;
+  mutable unsigned long frontContactStart = 0;
+  mutable unsigned long frontContactReleasedMs = 0;
+#endif
 };

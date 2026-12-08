@@ -1403,6 +1403,14 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       onGoHome();
       return;
     }
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    case EpubReaderMenuActivity::MenuAction::SLEEP:
+      activityManager.requestSystemAction(ActivityManager::SystemAction::Sleep);
+      return;
+    case EpubReaderMenuActivity::MenuAction::REFRESH:
+      activityManager.requestSystemAction(ActivityManager::SystemAction::Refresh);
+      return;
+#endif
     case EpubReaderMenuActivity::MenuAction::DELETE_CACHE: {
       {
         RenderLock lock;
@@ -2257,7 +2265,9 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
 
   // Black & White images: the page turns as plain B/W, images dither in the
   // B/W pass and text keeps its usual anti-aliasing.
-  const bool imageGrayscale = SETTINGS.imageRendering != CrossPointSettings::IMAGES_DISPLAY_BW;
+  const auto overlayGrayscale = renderer.grayscaleCapabilities();
+  const bool imageGrayscale =
+      overlayGrayscale.supported() && SETTINGS.imageRendering != CrossPointSettings::IMAGES_DISPLAY_BW;
   struct DitherScope {
     GfxRenderer& renderer;
     ~DitherScope() { renderer.setDitherImagesInBw(false); }
@@ -2274,14 +2284,14 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   const bool manualRefreshPending = forcedRefreshPending;
   forcedRefreshPending = false;
   const bool cleanImageBasePending = manualRefreshPending || pagesUntilFullRefresh <= 1;
-  const bool needsTextGrayscale = SETTINGS.textAntiAliasing;
+  const bool needsTextGrayscale = overlayGrayscale.supported() && SETTINGS.textAntiAliasing;
   const bool needsAnyGrayscale = needsTextGrayscale || pageHasImages;
   const bool absoluteImageGrayscale =
       pageHasImages && !display.isX3Panel() &&
       (display.getController() == HalDisplay::Controller::UC8279 || BoardConfig::isPicco()) &&
       renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
-  const auto grayscale = renderer.grayscaleCapabilities(absoluteImageGrayscale ? HalDisplay::GrayscaleMode::Absolute
-                                                                               : HalDisplay::GrayscaleMode::Overlay);
+  const auto grayscale =
+      absoluteImageGrayscale ? renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute) : overlayGrayscale;
   const bool tiledGrayscale = needsAnyGrayscale && grayscale.stripUploads;
   // Paper Mono only (no other panel combines): defer the B/W base activation so
   // the gray planes join it in a single waveform. Displaying the base

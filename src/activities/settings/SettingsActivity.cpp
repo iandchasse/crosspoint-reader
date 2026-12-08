@@ -50,8 +50,15 @@ namespace {
 // Shared-list filtering for this board; false drops the row from the device UI
 // (it stays in the shared list for the web settings API).
 SettingsSection sectionFor(const SettingInfo& setting);
+bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group);
 
 bool showOnDevice(const SettingInfo& setting) {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  if (belongsToControlsGroup(setting, ControlsGroup::Power) ||
+      setting.valuePtr == &CrossPointSettings::sideButtonLayout ||
+      setting.valuePtr == &CrossPointSettings::sideButtonFollowOrientation)
+    return false;
+#endif
   if (sectionFor(setting) == SettingsSection::End || home_button::isSetting(setting.valuePtr)) return false;
   if (setting.valuePtr == &CrossPointSettings::fadingFix && !CrossPointSettings::fadingFixSupported()) return false;
   // Merged into the Text Settings screen.
@@ -109,7 +116,7 @@ bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
 }
 
 // Device-only action rows added per section, beyond the shared list.
-constexpr size_t EXTRA_ROWS_PER_SECTION = 6;
+constexpr size_t EXTRA_ROWS_PER_SECTION = 6 + 2 * FREEINK_SILKSCREEN_FRONT_KEYS_ONLY;
 }  // namespace
 
 void SettingsActivity::rebuildSettings() {
@@ -160,7 +167,9 @@ void SettingsActivity::rebuildSettings() {
       if (BoardConfig::hasFrontButtons()) {
         addGroup(ControlsGroup::Front, StrId::STR_FRONT_BUTTONS, SettingAction::ControlsFront);
       }
-      addGroup(ControlsGroup::Side, StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSide);
+      if (!mappedInput.hasOnlyFrontButtons()) {
+        addGroup(ControlsGroup::Side, StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSide);
+      }
       addGroup(ControlsGroup::Touch, StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTouch);
     } else if (controlsGroup == ControlsGroup::Front && BoardConfig::hasFrontButtons()) {
       addAction(section, StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons);
@@ -216,6 +225,10 @@ void SettingsActivity::rebuildSettings() {
     addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
   }
   addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  addAction(SettingsSection::General, StrId::STR_FORCE_REFRESH, SettingAction::Refresh);
+  addAction(SettingsSection::General, StrId::STR_SLEEP, SettingAction::Sleep);
+#endif
   rebuildRowItems();
 }
 
@@ -247,6 +260,9 @@ void SettingsActivity::rebuildRowItems() {
     item.label = I18N.get(settings[i].nameId);
 #if FREEINK_DEVICE_SILKSCREEN
     if (settings[i].nameId == StrId::STR_RESTORE_LIGHT_ON_WAKE) item.subtitle = tr(STR_RESTORE_LIGHT_ON_WAKE_HELP);
+#endif
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    if (settings[i].action == SettingAction::Sleep) item.subtitle = tr(STR_SLEEP_CHORD_HELP);
 #endif
     item.actionValue = static_cast<int16_t>(i);
     rowItems_.push_back(item);
@@ -367,6 +383,14 @@ void SettingsActivity::toggleSelectedSetting() {
     auto resultHandler = [this](const ActivityResult&) { SETTINGS.saveToFile(); };
 
     switch (setting.action) {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+      case SettingAction::Sleep:
+        activityManager.requestSystemAction(ActivityManager::SystemAction::Sleep);
+        break;
+      case SettingAction::Refresh:
+        activityManager.requestSystemAction(ActivityManager::SystemAction::Refresh);
+        break;
+#endif
       case SettingAction::ControlsPower:
       case SettingAction::ControlsFront:
       case SettingAction::ControlsSide:

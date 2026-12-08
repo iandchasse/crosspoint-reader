@@ -1,6 +1,37 @@
 # Silkscreen modularity
 
+## Current 800x480 UC8279 path (2026-12-08)
+
+The normal 4.26-inch images now cover the bare and bonded SE0450 UC8279 panels
+with the same driver recipe. The existing probe and deep-sleep verdict cache
+still choose SSD1677 or UC8279. For UC8279, the SDK uses manufacturer V0.1
+initialization and external GC/DU banks, a zero-origin 800x480 window,
+bottom-first uploads, 10 MHz SPI, and the existing X3 conditioning/AA/XTH4 gray
+banks. The owner tested the separate CrossPoint AA experiment successfully on
+the two panel variants and asked to make it the default. The previous
+monochrome and AA experiment bundles remain available as frozen fallbacks.
+
+This selects the UC8279 driver's X3 frame-lifetime rules inside the display
+facade; it does not change the board, resolution, touch mapping, or the app's
+physical X3-panel classification. SSD1677 keeps its driver, 20 MHz clock and
+standard-half-refresh setting. The 3.68-inch build keeps its original X3 B/W
+banks, geometry and fixed-controller policy; other boards keep their existing
+drivers. No panel data is copied into OTP/MTP. Driver-free UC8279 sleep waits
+60 ms after reset, matching this driver; SSD1677 retains 10 ms.
+
+Host tests cover both controller choices, exact initialization and waveform
+bytes, aligned full/strip uploads, async buffer ownership, gray transitions,
+sleep and latched BUSY failures. The 3.68-inch ELF audit also requires its X3
+B/W banks and rejects the 800x480 manufacturer banks, since the driver class
+is now shared. Check the normal images on both firmwares after flashing:
+startup/controller log, text AA and covers, full/half/fast transitions, all four
+orientations and repeated sleep/wake. Touch and frontlight remain independent
+board features. Final-image performance, temperature behavior and sleep current
+still need device measurements.
+
+
 Experimental 7.5-inch GDEY075T7 bring-up: [build and device checks](EXPERIMENTAL-750.md).
+Experimental 5.76-inch GDEH0576T81 bring-up: [build and device checks](EXPERIMENTAL-576.md).
 
 Silkscreen is a base board meant to be built many ways: with or without a front light, a touch tail, an RTC, some of its keys or a `J6` accessory, cut short, and behind different panels. This file answers the modularity item of the port plan ([PORTING.md, Next](PORTING.md#next)). It covers:
 
@@ -22,7 +53,7 @@ Every Silkscreen variation falls into one of four tiers. Only the first is a bui
 
 | Tier | How the firmware learns it | Variations |
 |---|---|---|
-| 1. Panel family | A separate build env, `BoardProfile` and board tag | 4.26" (800×480) in `[env:silkscreen]`. The 3.68" x3 panel (792×528 native, 528×792 portrait) in `[env:silkscreen-368]`. Later: the 5.76" panel (SSD2677, 920×680). |
+| 1. Panel family | A separate build env, `BoardProfile` and board tag | 4.26" (800×480) in `[env:silkscreen]`. The 3.68" x3 panel (792×528 native, 528×792 portrait) in `[env:silkscreen-368]`. Experimental 5.76" (SSD2677, 920×680) and 7.5" (UC8179, 800×480) builds. |
 | 2. Probed at runtime | Read at a reset by a check that is harmless to the part: a reset pulse and register reads, or a pin read with a pull for a few ms. The result patches `BoardConfig::ACTIVE` before a driver uses it. Where a wake needs it, it is kept in RTC memory, for deep-sleep wakes only. | The display controller of the 4.26" board (SSD1677 or UC8279D; the 3.68" variant's is fixed in its profile and probed by nothing). The touch tail (FT6336U, identified by its chip id; a GT911 only in an alternate-jumper build). The RTC (U13 DS3231MZ, identified by its register pattern; U14 RV-8263; or none). Whether each key ladder has its pull-up. As a fault check, the power button's idle level. |
 | 3. Detected on a user action | Seen only by running the part, so detected inside an enable the user asks for (or Restore Light on Wake, or a silent restart's replay of a lit light), never on its own. The result is kept in RTC memory. | The front-light load (a `J3` light, a `J6` strip, or none) and each of its strings (warm, cool). |
 | 4. Invisible | The firmware cannot see it and does not need to. | Individual keys; front-mounted keys; UP(2)-as-power; the `J4` jumper mux; `R37` and the U10 variant; the battery; the SD socket. |
@@ -61,7 +92,7 @@ Status after this round (SDK `3ee11bc`, app `16374791`, the follow-up review and
 
 | Module | Variants | Tier and mechanism | Status | Left to do |
 |---|---|---|---|---|
-| Panel family | 4.26" GDEQ0426T82 family and the custom 4.26" panel; 3.68" x3; 5.76" GDEH0576T81 | 1. Env `silkscreen`, profile `SILKSCREEN`, board tag `silkscreen` (`silkscreen-test` for the test firmware). The 3.68": env `silkscreen-368`, `-DSILKSCREEN_PANEL_368=1`, profile `SILKSCREEN_368`, board tag `silkscreen-368` (`silkscreen-368-test`). | 4.26" done; 3.68" built and checked, one module has run (what ran is [below](#the-368-variant-silkscreen-368)) | The 3.68"'s [bench list](TEST-SUITE.md#the-368-variant-silkscreen-368-test); the 5.76" env ([Future work](#future-work)) |
+| Panel family | 4.26" GDEQ0426T82 family and the custom 4.26" panel, 3.68" x3, 5.76" GDEH0576T81, 7.5" GDEY075T7 | 1. Each has an env, profile and board tag. The 4.26" and 3.68" also have separate test firmware tags. | 4.26" supported, 3.68" has had an initial bench run. The 5.76" and 7.5" builds are experimental. | [3.68" bench list](TEST-SUITE.md#the-368-variant-silkscreen-368-test), [5.76" device checks](EXPERIMENTAL-576.md#device-check), [7.5" device checks](EXPERIMENTAL-750.md#device-check) |
 | Panel suffix within 4.26" | Plain, -T01C (touch), -FL01C (light), -FT01C (both) | None: the suffix changes only touch and light, which are handled below. | Done | — |
 | Display controller | SSD1677 (Good Display panels) or UC8279D (the custom panel), same 800×480 and orientation | 2. A half-duplex VER/FLG read on SDI (`IO12` via `R29`) before `display.begin()`. Any UltraChip answer runs the UC8279 driver, a FLG driven the same on both passes included; UC8179 is not used on this panel size and is not linked. 16 B RTC cache, checked against `BUSY` at the wake's first panel reset. `-DSILKSCREEN_DISPLAY_CONTROLLER` override. | Done (SDK `0c34a6d`, follow-up review) | B2 on the UC8279D panel: verdict and IDs, geometry (TRES, gate offset), `BUSY_N`, deep-sleep current, waveforms |
 | Case window | Every measured case (4.26" Rev K/L and P03, 3.68", 5.76"): the active area plus 0.5-0.7 mm | Profile constant `viewableInsets {0,0,0,0}`. | Done | T7 against the case |
@@ -200,13 +231,10 @@ The owner's "x3 build": Silkscreen Rev 1.01 cut at its cut line, carrying the Xt
 ## Future work
 
 - **3.68" x3 env: built 2026-10-11** ([above](#the-368-variant-silkscreen-368)). What is left is its [bench list](TEST-SUITE.md#the-368-variant-silkscreen-368-test), whose first-power gate holds the power-key rework and the panel's contact side, pin 1 and tail thickness against `J2`.
-- **5.76" env.**
-  - An SSD2677 driver (none exists) and a 920×680 profile (78,200 B per buffer).
-  - Its `BUSY` polarity, pixel origin and a conservative SPI clock over the long flex.
+- **5.76" hardware and controls.** The [experimental build](EXPERIMENTAL-576.md) has the SSD2677 panel profile and its own `silkscreen-576` board tag. Check BUSY polarity, scan origin and SPI reliability on the long flex.
   - A left-handed mount as a setting: a 180° rotation plus the key remap.
   - The page keys UP2/DOWN2, and later a LIS2DH12 `ImuType`.
   - Its wake keys: the spec makes DOWN1 and RIGHT wake keys, which needs the same ext0+ext1 decision as a cut board without the rework (the port arms `IO18` only).
-- **A board tag per panel family before any release channel exists.** The 4.26" and 3.68" images have theirs (`silkscreen`, `silkscreen-368`, and `-test` for each: `src/network/FirmwareBoardTag.cpp`). The 5.76" needs `silkscreen-576`, so OTA and the SD update refuse a cross-panel image there too.
 - **OTA pointed at the fork.** `src/network/OtaUpdater.cpp` queries upstream's releases. A Silkscreen build finds no `-silkscreen` asset there and reports no update. Point it at the fork's releases, or turn OTA off for Silkscreen, before releases exist.
 - **An identity check at 0x51**, so an accessory there is not taken for the RV-8263.
 - **Measure every threshold on hardware.** The checklist covers each one:

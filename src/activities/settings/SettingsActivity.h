@@ -1,4 +1,5 @@
 #pragma once
+#include <BoardConfig.h>
 #include <I18n.h>
 #include <VectorFontSupport.h>
 
@@ -40,6 +41,10 @@ enum class SettingAction {
   ControlsTouch,
   About,
   FrontlightPanel,
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  Sleep,
+  Refresh,
+#endif
 };
 
 struct SettingInfo {

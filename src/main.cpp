@@ -1394,7 +1394,12 @@ void setup() {
         Storage.prepareForDeepSleep();
         powerManager.startDeepSleep(gpio);
       }
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+      // The SDK consumes the front wake contact before it becomes a logical key.
+      wakePowerReleasePending = false;
+#else
       wakePowerReleasePending = true;
+#endif
       wakeNoInputArmed = BoardConfig::powerPolicy().wakeNoInputTimeoutS > 0;
       break;
     case HalGPIO::WakeupReason::AfterUSBPower:
@@ -2014,6 +2019,21 @@ void loop() {
 
   const unsigned long activityStartTime = millis();
   activityManager.loop();
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  switch (activityManager.takeSystemAction()) {
+    case ActivityManager::SystemAction::Sleep:
+      enterDeepSleep();
+      return;
+    case ActivityManager::SystemAction::Refresh:
+      if (!activityManager.handleForcedRefresh()) {
+        RenderLock lock;
+        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+      }
+      break;
+    case ActivityManager::SystemAction::None:
+      break;
+  }
+#endif
   const unsigned long activityDuration = millis() - activityStartTime;
   // Time blocked in the activity (e.g. a synchronous download) is not idle
   // time, so it is not counted toward auto-sleep.

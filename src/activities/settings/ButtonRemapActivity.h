@@ -13,6 +13,9 @@ class ButtonRemapActivity final : public Activity, private UiAppHost {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  bool handleHomeGesture() override;
+#endif
 
  private:
   // Rendering task state.

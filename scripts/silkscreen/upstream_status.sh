@@ -262,7 +262,10 @@ v368_need "$SDK" "$SDKBC" '^namespace silkscreen_368' 1
 # the variant's own condition is on the UC8279 line only (a second such line would link the UC8253 driver).
 v368_need "$SDK" "$SDKBC" '^#if FREEINK_DEVICE_X3 || FREEINK_SILKSCREEN_368' 1
 v368_atmost "$SDK" "$SDKBC" '^#if FREEINK_DEVICE_X3 || FREEINK_SILKSCREEN_368' 1
-v368_need "$SDK" "$SDKBC" 'FREEINK_DEVICE_SILKSCREEN && !SILKSCREEN_PANEL_368' 2
+# Touch defaults and controller selection share the 4.26/4.5-inch profile alias.
+v368_need "$SDK" "$SDKBC" 'FREEINK_DEVICE_SILKSCREEN && !SILKSCREEN_PANEL_368' 1
+v368_need "$SDK" "$SDKBC" '^#define FREEINK_SILKSCREEN_426_OR_450 (FREEINK_SILKSCREEN_426 || FREEINK_SILKSCREEN_450)' 1
+v368_need "$SDK" "$SDKBC" 'FREEINK_SILKSCREEN_426_OR_450)' 2
 # ... and fixes its controller in data: the UC8279d, a forced probe policy, no verdict cache.
 v368_need "$SDK" "$SDKBC" 'p.displayController = DisplayController::UC8279;' 1
 v368_need "$SDK" "$SDKBC" 'p.displayProbe.forced = true;' 1

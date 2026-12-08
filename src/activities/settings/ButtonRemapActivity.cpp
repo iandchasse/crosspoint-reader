@@ -41,6 +41,14 @@ void ButtonRemapActivity::onEnter() {
 void ButtonRemapActivity::loop() {
   // Remember the first side action even if another button is still held.
   if (exitAction == ExitAction::None || exitAction == ExitAction::Save) {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    // Raw positions are intentional here: a half-finished remap must stay escapable.
+    if (gpio.isPressed(HalGPIO::BTN_BACK) && mappedInput.getHeldTime() >= MappedInputManager::HOME_HOLD_MS) {
+      exitAction = ExitAction::Cancel;
+    } else if (gpio.isPressed(HalGPIO::BTN_CONFIRM) && mappedInput.getHeldTime() >= MappedInputManager::HOME_HOLD_MS) {
+      exitAction = ExitAction::Reset;
+    }
+#endif
     if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
       exitAction = ExitAction::Reset;
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
@@ -115,6 +123,13 @@ void ButtonRemapActivity::loop() {
   }
 }
 
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+bool ButtonRemapActivity::handleHomeGesture() {
+  exitAction = gpio.isPressed(HalGPIO::BTN_CONFIRM) ? ExitAction::Reset : ExitAction::Cancel;
+  return true;
+}
+#endif
+
 void ButtonRemapActivity::render(RenderLock&&) {
   const auto labelForHardware = [&](uint8_t hardwareIndex) -> const char* {
     for (uint8_t i = 0; i < kRoleCount; i++) {
@@ -148,10 +163,10 @@ void ButtonRemapActivity::render(RenderLock&&) {
   // Provide side button actions at the bottom of the screen (split across two lines).
   GUI.drawHelpText(renderer,
                    Rect{0, topOffset + 4 * metrics.listRowHeight + 4 * metrics.verticalSpacing, pageWidth, 20},
-                   tr(STR_REMAP_RESET_HINT));
+                   mappedInput.hasOnlyFrontButtons() ? tr(STR_REMAP_FRONT_RESET_HINT) : tr(STR_REMAP_RESET_HINT));
   GUI.drawHelpText(renderer,
                    Rect{0, topOffset + 4 * metrics.listRowHeight + 5 * metrics.verticalSpacing + 20, pageWidth, 20},
-                   tr(STR_REMAP_CANCEL_HINT));
+                   mappedInput.hasOnlyFrontButtons() ? tr(STR_REMAP_FRONT_CANCEL_HINT) : tr(STR_REMAP_CANCEL_HINT));
 
   const auto buttons = MappedInputManager::frontButtonsInPhysicalOrder();
   GUI.drawButtonHints(renderer, labelForHardware(buttons[0]), labelForHardware(buttons[1]),

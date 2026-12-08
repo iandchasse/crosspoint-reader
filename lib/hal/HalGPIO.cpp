@@ -210,6 +210,11 @@ bool HalGPIO::wasReleased(uint8_t buttonIndex) const { return inputMgr.wasReleas
 
 bool HalGPIO::wasAnyReleased() const { return inputMgr.wasAnyReleased(); }
 
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+bool HalGPIO::wasBackConfirmChord() const { return inputMgr.wasBackConfirmChord(); }
+bool HalGPIO::isFrontChordActive() const { return inputMgr.isFrontChordActive(); }
+#endif
+
 bool HalGPIO::rawInputActive() {
   if (inputMgr.isPowerButtonPhysicallyPressed()) return true;
 #if FREEINK_DEVICE_LILYGO
@@ -455,6 +460,11 @@ HalGPIO::WakeupReason HalGPIO::getWakeupReason() const {
 
   if (resetReason == ESP_RST_DEEPSLEEP &&
       (wakeupCause == ESP_SLEEP_WAKEUP_GPIO || wakeupCause == ESP_SLEEP_WAKEUP_EXT1)) {
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    const int8_t pin = BoardConfig::ACTIVE.adcLadders.ladders[0].pin;
+    if (pin < 0 || !(esp_sleep_get_ext1_wakeup_status() & (1ULL << pin))) return WakeupReason::Other;
+    // The legacy button-wake reason also covers the SDK's front-key wake source.
+#endif
     return WakeupReason::PowerButton;
   }
   if (wakeupCause == ESP_SLEEP_WAKEUP_UNDEFINED && resetReason == ESP_RST_POWERON && !usbConnected &&

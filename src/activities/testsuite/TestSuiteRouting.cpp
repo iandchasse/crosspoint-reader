@@ -35,7 +35,7 @@ void ActivityManager::goToLibrary() { goHome(); }
 void ActivityManager::goToBrowser() { goHome(); }
 void ActivityManager::goToFileTransfer() { goHome(); }
 void ActivityManager::goToJoinNetwork() { goHome(); }
-void ActivityManager::goToPlugins(bool /*showOpds*/) { goHome(); }
+void ActivityManager::goToPlugins() { goHome(); }
 
 void ActivityManager::goToSleep(const bool fromTimeout) {
   // Before the current screen closes: P5's armed path is still set.

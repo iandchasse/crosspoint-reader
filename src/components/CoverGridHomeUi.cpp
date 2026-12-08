@@ -290,7 +290,7 @@ void CoverGridHomeUi::drawGrid(UiScreen& screen) {
 void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
   static constexpr const uint8_t* ICONS[] = {FolderIcon, LibraryIcon, BlocksIcon, TransferIcon, Settings2Icon};
   int count = 0;
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 5 + FREEINK_SILKSCREEN_FRONT_KEYS_ONLY; ++i) {
     if (i == 2 && slotTab == SlotTab::NONE) continue;
     auto& tab = tabItems[count];
     tab.value = books->size() + count;
@@ -309,6 +309,19 @@ void CoverGridHomeUi::drawTabs(UiScreen& screen, fui::Rect rect) {
     const auto& self = *static_cast<CoverGridHomeUi*>(user);
     const int index = tab.value - static_cast<int>(self.books->size());
     const int icon = self.slotTab == SlotTab::NONE && index >= 2 ? index + 1 : index;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+    if (icon == 5) {
+      const int cx = iconRect.x + iconRect.width / 2;
+      const int cy = iconRect.y + iconRect.height / 2;
+      const int radius = iconRect.width / 3;
+      self.renderer.drawArc(radius, cx, cy, -1, 1, 2, true);
+      self.renderer.drawArc(radius, cx, cy, 1, 1, 2, true);
+      self.renderer.drawLine(cx - radius, cy - radius / 2, cx - radius, cy, 2, true);
+      self.renderer.drawLine(cx + radius, cy - radius / 2, cx + radius, cy, 2, true);
+      self.renderer.drawLine(cx, cy - radius, cx, cy, 2, true);
+      return true;
+    }
+#endif
     const uint8_t* bitmap = icon == 2 && self.slotTab == SlotTab::OPDS ? BookIcon : ICONS[icon];
     self.renderer.drawIcon(bitmap, iconRect.x, iconRect.y, iconRect.width);
     return true;

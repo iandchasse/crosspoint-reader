@@ -1,4 +1,5 @@
 #pragma once
+#include <BoardConfig.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
 
@@ -67,6 +68,10 @@ class KeyboardEntryActivity : public Activity {
   // the bottom action row is just the last row).
   int selRow = 0;
   int selCol = 0;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  enum class ButtonFocus : uint8_t { Rows, Keys };
+  ButtonFocus buttonFocus = ButtonFocus::Rows;
+#endif
 
   bool confirmHeld = false;
   bool confirmLongHandled = false;

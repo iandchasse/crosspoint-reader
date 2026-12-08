@@ -41,7 +41,7 @@ visibility = (function(settings_header, "inline bool isHiddenOnDevice(") + "\n"
               + function(settings_header, "inline std::vector<SettingInfo> getSettingsList("))
 toggle = function(activity, "static SettingInfo Toggle(")
 descriptor = re.search(
-    r"#if FREEINK_DEVICE_SILKSCREEN && !FREEINK_SILKSCREEN_368\s+"
+    r"#if FREEINK_DEVICE_SILKSCREEN && !FREEINK_SILKSCREEN_368 && !FREEINK_SILKSCREEN_576\s+"
     r"emit\(SettingInfo::Toggle\(StrId::STR_STANDARD_HALF_REFRESH,.*?#endif",
     settings_source, re.S).group()
 field = re.search(r"uint8_t standardHalfRefresh\s*=\s*\d+;", preferences_header).group()
@@ -87,7 +87,7 @@ bool touch = false;
 bool hasTouch() { return touch; }
 bool hasFrontButtons() { return true; }
 }
-struct { bool present() { return true; } } Frontlight;
+struct { bool present() { return true; } bool hasColorTemperature() { return true; } } Frontlight;
 struct { bool isAvailable() { return true; } } halTiltSensor;
 struct { bool isAvailable() { return true; } } halClock;
 // These profiles have no bound physical slide switch.
@@ -102,7 +102,7 @@ inline constexpr char DICTIONARY_SETTING_KEY[] = "dictionaryName";
 void buildFontOptions(SettingInfo&, const SdCardFontRegistry*) {}
 std::vector<SettingInfo> getBaseSettingsList(size_t = 0) {
   std::vector<SettingInfo> rows;
-  const auto emit = [&](SettingInfo info) { rows.push_back(info); };
+  [[maybe_unused]] const auto emit = [&](SettingInfo info) { rows.push_back(info); };
 """ + descriptor + r"""
   rows.push_back({});
   return rows;
@@ -125,7 +125,7 @@ void load(CrossPointSettings& s, JsonVariantConst doc) {
   }
 }
 int main() {
-  constexpr bool offered = FREEINK_DEVICE_SILKSCREEN && !FREEINK_SILKSCREEN_368;
+  constexpr bool offered = FREEINK_DEVICE_SILKSCREEN && !FREEINK_SILKSCREEN_368 && !FREEINK_SILKSCREEN_576;
   using Controller = BoardConfig::DisplayController;
   for (auto controller : {Controller::SSD1677,Controller::UC8279,Controller::UC8253}) {
     BoardConfig::ACTIVE.displayController = controller;
@@ -175,9 +175,10 @@ int main() {
 with tempfile.TemporaryDirectory(prefix="half-refresh-settings-") as directory:
     cpp = Path(directory) / "settings.cpp"
     cpp.write_text(harness, encoding="utf-8")
-    for silk, small in ((1, 0), (1, 1), (0, 0)):
-        exe = Path(directory) / f"settings-{silk}-{small}.exe"
+    for silk, small, large in ((1, 0, 0), (1, 1, 0), (0, 0, 0), (1, 0, 1)):
+        exe = Path(directory) / f"settings-{silk}-{small}-{large}.exe"
         subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
                         f"-DFREEINK_DEVICE_SILKSCREEN={silk}", f"-DFREEINK_SILKSCREEN_368={small}",
+                        f"-DFREEINK_SILKSCREEN_576={large}",
                         "-I" + str(arduino_json), str(cpp), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)

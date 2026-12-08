@@ -17,6 +17,11 @@ namespace fui = freeink::ui;
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
   gpio.update();
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  // The SDK consumes this entire contact, so its old release latches cannot survive it.
+  if (gpio.isFrontChordActive()) suppressedReleaseButtons = 0;
+  updateFrontContact();
+#endif
   const bool powerHeld = gpio.isPressed(HalGPIO::BTN_POWER);
   const bool powerReleased = gpio.wasReleased(HalGPIO::BTN_POWER);
   const bool sharedConfirmRelease =
@@ -107,6 +112,10 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
         break;
     }
   }
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  // Reuse the existing manual-sleep latch, including transfer deferral.
+  powerSleepFrame = powerSleepFrame || gpio.wasBackConfirmChord();
+#endif
   if (deferHomeButtonAction) {
     deferredPowerSleepFrame = deferredPowerSleepFrame || powerSleepFrame;
   } else {
@@ -440,6 +449,9 @@ bool MappedInputManager::wasHomeGesture() const {
 #ifdef CROSSPOINT_SERIAL_TEST_HOOKS
   if (remoteInput.button == RemoteButton::Home) return true;
 #endif
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  if (wasLongPressed(Button::Back, HOME_HOLD_MS)) return true;
+#endif
   return gpio.hasHomeKey() ? homeAction == HomeButtonAction::Home : wasBottomEdgeUpSwipe();
 }
 
@@ -520,6 +532,24 @@ bool MappedInputManager::consumeSuppressedRelease() const {
 
 bool MappedInputManager::isPressed(const Button button) const { return mapButton(button, &HalGPIO::isPressed); }
 
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+void MappedInputManager::updateFrontContact() const {
+  uint8_t state = 0;
+  for (const uint8_t button : {HalGPIO::BTN_BACK, HalGPIO::BTN_CONFIRM, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT}) {
+    if (gpio.isPressed(button)) state |= 1u << button;
+  }
+  if (state == frontContactState) return;
+  const unsigned long now = millis();
+  if (state == 0) {
+    frontContactReleasedMs = now - frontContactStart;
+  } else {
+    frontContactStart = now;
+    frontContactReleasedMs = 0;
+  }
+  frontContactState = state;
+}
+#endif
+
 unsigned long MappedInputManager::getHeldTime() const {
   // A mapped action has its own meaning, independent of the contact duration.
   if (hasRemoteClick() || homeAction != HomeButtonAction::Ignore) return 0;
@@ -528,7 +558,12 @@ unsigned long MappedInputManager::getHeldTime() const {
     return touchHeldOverrideMs;
   }
   touchHeldOverrideValid = false;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  // A direct ADC key rollover starts a new contact, even without a neutral frame.
+  return frontContactState != 0 ? millis() - frontContactStart : frontContactReleasedMs;
+#else
   return gpio.getHeldTime();
+#endif
 }
 
 MappedInputManager::Labels MappedInputManager::mapLabels(const char* back, const char* confirm, const char* previous,

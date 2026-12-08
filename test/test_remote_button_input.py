@@ -16,6 +16,7 @@ for signature, following in (
     ("void MappedInputManager::update(", "bool MappedInputManager::isNavDirectionSwapped("),
     ("bool MappedInputManager::wasHomeGesture(", "bool MappedInputManager::wasLightPanelGesture("),
     ("bool MappedInputManager::injectRemoteClick(", "bool MappedInputManager::wasLongPressed("),
+    ("bool MappedInputManager::wasLongPressed(", "bool MappedInputManager::isPressed("),
     ("bool MappedInputManager::isPressed(", "MappedInputManager::Labels MappedInputManager::mapLabels("),
 ):
     methods.append(signature + source.split(signature, 1)[1].split(following, 1)[0])
@@ -30,6 +31,7 @@ struct HalGPIO {
   enum { BTN_BACK, BTN_CONFIRM, BTN_LEFT, BTN_RIGHT, BTN_UP, BTN_DOWN, BTN_POWER };
   bool pressed = false, released = false, held = false;
   bool physicalPowerHeld = false;
+  bool chordEvent = false, chordActive = false;
   uint8_t button = 0;
   unsigned long powerHeldMs = 20;
   void update() {}
@@ -43,6 +45,9 @@ struct HalGPIO {
   unsigned long getHeldTime() const { return 900; }
   unsigned long getPowerButtonHeldTime() const { return powerHeldMs; }
   bool wasCapacitivePagePressed() const { return false; }
+  bool isCapacitivePagePressed(uint8_t) const { return false; }
+  bool wasBackConfirmChord() const { return chordEvent; }
+  bool isFrontChordActive() const { return chordActive; }
   bool hasHomeKey() const { return false; }
   bool wasHomeKeyTapped() const { return false; }
   bool wasHomeKeyLongPressed() const { return false; }
@@ -124,7 +129,7 @@ int main() {
     input.update();
     assert(!input.hasRemoteClick());
     assert(!input.wasPressed(button) && !input.wasReleased(button));
-    assert(input.getHeldTime() == 900);
+    assert(input.getHeldTime() == (FREEINK_SILKSCREEN_FRONT_KEYS_ONLY ? 0 : 900));
   }
   // Physical edges and held Confirm/Back must win over a simultaneous remote click.
   gpio.pressed = true;
@@ -246,6 +251,10 @@ struct RenderLock { static bool peek() { return false; } };
 struct ReaderActivity {
   std::atomic<bool> pageRendered{true};
   bool menu = false;
+  bool exclusive = false;
+  int loopCalls = 0;
+  bool requiresExclusiveStorageLoop() const { return exclusive; }
+  void loop() { ++loopCalls; }
   int pages = 0, chapters = 0;
   bool inputOverPage() const { return menu; }
   bool pageTurn(bool forward) { pages += forward ? 1 : -1; return true; }
@@ -255,6 +264,12 @@ struct ActivityManager {
   MappedInputManager& mappedInput;
   std::unique_ptr<ReaderActivity> currentActivity = std::make_unique<ReaderActivity>();
   bool context = true, foregroundReader = true;
+  bool ranOrdinary = false;
+  enum class PendingAction { None, ReplaceForSleep };
+  PendingAction pendingAction = PendingAction::None;
+  std::atomic<bool> requestedUpdate{false};
+  void* renderTaskHandle = nullptr;
+  void checkPrelude();
   bool isRemoteReaderContext() const { return context; }
   bool isForegroundReader() const { return foregroundReader; }
   bool remoteClick(RemoteButton button) { return mappedInput.injectRemoteClick(button); }
@@ -410,10 +425,68 @@ int main() {
     checkRemoteButtons();
   }
   checkPowerClicks();
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  HalGPIO gpio;
+  GfxRenderer renderer;
+  MappedInputManager input(gpio, renderer);
+  BoardConfig::paperMono = false;
+  SETTINGS.shortPwrBtn = SETTINGS.IGNORE;
+  SETTINGS.doublePwrBtn = SETTINGS.IGNORE;
+  gpio.chordActive = true;
+  input.update();
+  assert(input.isFrontChordActive() && !input.powerSleepClick());
+  ActivityManager manager{input};
+  manager.checkPrelude();
+  assert(!manager.ranOrdinary && manager.currentActivity->loopCalls == 0);
+  manager.currentActivity->exclusive = true;
+  manager.checkPrelude();
+  assert(manager.currentActivity->loopCalls == 1);  // Storage servicing cannot pause.
+  manager.currentActivity->exclusive = false;
+  gpio.chordEvent = true;  // SDK only sets this on the fully released frame.
+  input.update(true);
+  assert(input.powerSleepClick());
+  gpio.chordEvent = false;
+  gpio.chordActive = false;
+  input.update(true);
+  assert(!input.powerSleepClick());
+  manager.checkPrelude();
+  assert(manager.ranOrdinary);
+  input.update();
+  assert(input.powerSleepClick());
+  dispatchSleep(input, gpio, false, 0);
+  assert(slept);
+  input.update();
+  assert(!input.powerSleepClick());
+  gpio.button = HalGPIO::BTN_BACK;
+  gpio.held = gpio.pressed = true;
+  input.update();
+  gpio.pressed = false;
+  clockMs += 1001;
+  input.update();
+  assert(input.wasLongPressed(MappedInputManager::Button::Back, 1000));
+  gpio.held = false;
+  gpio.chordActive = true;
+  input.update();
+  gpio.chordActive = false;
+  input.update();
+  gpio.held = gpio.pressed = true;
+  input.update();
+  gpio.held = gpio.pressed = false;
+  gpio.released = true;
+  input.update();
+  assert(!input.consumeSuppressedRelease());
+#endif
 }
 """
 harness = harness.replace("PICKER_CONFIRM_CONDITION", picker_confirm)
 main_source = (ROOT / "src/main.cpp").read_text()
+loop_start = manager_source.index("void ActivityManager::loop() {")
+prelude_end = manager_source.index("  // Radio shutdown can defer", loop_start)
+prelude = manager_source[loop_start:prelude_end].replace("void ActivityManager::loop()", "void ActivityManager::checkPrelude()")
+harness = harness.replace("void checkRemoteButtons() {", r"""
+constexpr int eIncrement = 0;
+void xTaskNotify(void*, int, int) {}
+""" + prelude + "  ranOrdinary = true;\n}\nvoid checkRemoteButtons() {")
 # Rejected wakes must return to sleep before any frontlight restoration.
 wake_validation = main_source.index("  switch (wakeupReason) {")
 wake_validation_end = main_source.index("\n  }\n", wake_validation) + len("\n  }\n")
@@ -463,9 +536,10 @@ with tempfile.TemporaryDirectory() as directory:
     executable = directory / "remote_input"
     cpp.write_text("#include <initializer_list>\n" + harness)
     for hook_flags in ([], ["-DCROSSPOINT_SERIAL_TEST_HOOKS"]):
-        for touch in (0, 1):
+        for touch, front_only in ((0, 0), (1, 0), (0, 1)):
             subprocess.run([
-                "c++", "-std=c++20", *hook_flags, f"-DFREEINK_CAP_TOUCH={touch}", "-I", str(directory),
+                "c++", "-std=c++20", *hook_flags, f"-DFREEINK_CAP_TOUCH={touch}",
+                f"-DFREEINK_SILKSCREEN_FRONT_KEYS_ONLY={front_only}", "-I", str(directory),
                 "-I", str(ROOT / "src"), str(cpp), "-o", str(executable),
             ], check=True)
             subprocess.run([str(executable)], check=True)

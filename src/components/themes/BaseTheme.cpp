@@ -262,7 +262,7 @@ void BaseTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
 }
 
 void BaseTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const {
-  if (!gpio.hasFrontButtons()) {
+  if (!gpio.hasFrontButtons() || FREEINK_SILKSCREEN_FRONT_KEYS_ONLY) {
     return;
   }
 
@@ -796,9 +796,18 @@ int BaseTheme::getMenuRowHeight(const GfxRenderer&) const { return UITheme::getI
 void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
-  for (int i = 0; i < buttonCount; ++i) {
+  int firstRow = 0;
+  int endRow = buttonCount;
+#if FREEINK_SILKSCREEN_FRONT_KEYS_ONLY
+  const int rowStep = BaseMetrics::values.menuRowHeight + BaseMetrics::values.menuSpacing;
+  const int pageItems =
+      std::max(1, (rect.height - BaseMetrics::values.verticalSpacing + BaseMetrics::values.menuSpacing) / rowStep);
+  firstRow = (std::max(0, selectedIndex) / pageItems) * pageItems;
+  endRow = std::min(buttonCount, firstRow + pageItems);
+#endif
+  for (int i = firstRow; i < endRow; ++i) {
     const int tileY = BaseMetrics::values.verticalSpacing + rect.y +
-                      static_cast<int>(i) * (BaseMetrics::values.menuRowHeight + BaseMetrics::values.menuSpacing);
+                      (i - firstRow) * (BaseMetrics::values.menuRowHeight + BaseMetrics::values.menuSpacing);
 
     const bool selected = selectedIndex == i;
 
