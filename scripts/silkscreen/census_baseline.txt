@@ -1,4 +1,4 @@
-# silkscreen sync census; app 0d7a5d6e, sdk b6b95cf; RULE<TAB>path<TAB>count<TAB>text
+# silkscreen sync census; app c9823ca2, sdk 6bfeb09; RULE<TAB>path<TAB>count<TAB>text
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::awakeCeilingPassed(const unsigned long sleepTimeoutMs) const {
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::backgroundNetworkMustStop(const unsigned long sleepTimeoutMs) {
 AWAKE	lib/hal/HalPowerManager.cpp	1	const unsigned long ceilingMs = awakeCeilingMs(sleepTimeoutMs);
