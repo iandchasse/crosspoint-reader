@@ -12,21 +12,14 @@ failed BUSY checks off until display initialization. Driver-free sleep uses
 a 60 ms reset settle for UC8279 and retains 10 ms for SSD1677. See the
 [current display contract](MODULARITY.md#current-800x480-uc8279-path-2026-12-08).
 
-**Large experimental panels:** the 7.5-inch and 5.76-inch SDK profiles use
-active-low EXT1 on the front ADC ladder's IO1 instead of the IO18 power key.
-Only physical Right is a designated wake control. The side ladder is disabled.
-The existing bounded release/stuck-key policy remains, with no new pulls,
-ULP/timer source or RTC-peripheral keep-on override. The IO18 descriptions
-below continue to apply to the 4.26-inch and 3.68-inch profiles. See
-[four-button controls](FOUR-BUTTON-CONTROLS.md) for details and hardware checks;
-the current figures below have not been validated for IO1 wake.
-
-On these two profiles, physical Back + Select held for about one second and
-then fully released requests ordinary manual sleep. The SDK consumes the
-contact before activities can handle its constituent releases. The release
-requirement leaves IO1 idle before EXT1 is armed. This is an awake shortcut,
-not an additional sleep wake source; existing shutdown and deferral remain.
-The shortcut is disabled while USB Drive owns the SD card; exit USB Drive first.
+**Large experimental panels:** the 7.5-inch and 5.76-inch profiles now retain
+both ADC ladders and the normal IO18 power-button sleep/wake policy, including
+its idle-pin fault check and bounded wake-release handling. The former IO1
+front-Right wake and Back+Select sleep chord are disabled with the retained
+four-key fallback. No new wake source, pull, timer or task is added. See
+[large-panel controls](LARGE-PANEL-CONTROLS.md) for handedness and device checks.
+The power policy is the base Silkscreen policy; panel-specific sleep current
+still needs a real-board measurement.
 
 Silkscreen has no hardware off (§3.5): 3V3 is live whenever a cell or USB is present, so "off" is ESP32-S3 deep sleep and every awake minute comes out of the cell. This file gathers the port's battery-drain facts:
 

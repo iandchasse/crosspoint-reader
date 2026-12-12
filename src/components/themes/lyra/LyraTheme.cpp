@@ -27,6 +27,7 @@
 #include "components/icons/transfer.h"
 #include "components/icons/wifi.h"
 #include "fontIds.h"
+#include "util/MenuOrientation.h"
 
 // Internal constants
 namespace {
@@ -115,7 +116,7 @@ void LyraTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const c
   }
 
   const GfxRenderer::Orientation orig_orientation = renderer.getOrientation();
-  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  renderer.setOrientation(menuOrientation());
 
   const int pageHeight = renderer.getScreenHeight();
   constexpr int buttonWidth = 80;

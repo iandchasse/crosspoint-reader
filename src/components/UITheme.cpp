@@ -18,6 +18,7 @@
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
+#include "util/MenuOrientation.h"
 
 UITheme UITheme::instance;
 
@@ -103,6 +104,11 @@ Rect UITheme::getContentArea(const GfxRenderer& renderer) {
 // Content area excluding the button hints.
 Rect UITheme::getScreenSafeArea(const GfxRenderer& renderer, bool hasFrontButtonHints, bool hasSideButtonHints) {
   auto orientation = renderer.getOrientation();
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  if (menuOrientation() == GfxRenderer::PortraitInverted) {
+    orientation = static_cast<GfxRenderer::Orientation>(static_cast<uint8_t>(orientation) ^ 2u);
+  }
+#endif
   Rect safeArea = getContentArea(renderer);
   const ThemeMetrics metrics = getMetrics();
   switch (orientation) {

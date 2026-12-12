@@ -169,7 +169,9 @@ void IntervalSelectionActivity::buildIntervalScreen(UiScreen& screen) {
   char stepText[24];
   int hintIndex = 0;
   for (const auto& [labelId, step] :
-       {std::pair{StrId::STR_STEP_HINT_FRONT, smallStep}, std::pair{StrId::STR_STEP_HINT_SIDE, largeStep}}) {
+       {std::pair{FREEINK_SILKSCREEN_LARGE_PANEL ? StrId::STR_STEP_HINT_SIDE : StrId::STR_STEP_HINT_FRONT, smallStep},
+        std::pair{FREEINK_SILKSCREEN_LARGE_PANEL ? StrId::STR_STEP_HINT_FRONT : StrId::STR_STEP_HINT_SIDE,
+                  largeStep}}) {
     if (valueFormatId != StrId::STR_NONE_OPT) {
       snprintf(stepText, sizeof(stepText), I18N.get(valueFormatId), static_cast<unsigned int>(step));
     } else {
@@ -206,7 +208,11 @@ void IntervalSelectionActivity::render(RenderLock&&) {
   // interactive elements register touch hit rects.
   renderUi();
 
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  const auto labels = mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_SELECT), "-", "+", "+", "-");
+#else
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), "-", "+");
+#endif
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

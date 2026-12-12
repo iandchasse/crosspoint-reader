@@ -138,14 +138,21 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
 }
 
 bool MappedInputManager::isNavDirectionSwapped() const {
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  return false;  // Handedness already assigns both directional axes.
+#else
   // Touch-only boards always follow the rendered orientation; boards with keys keep the user toggle.
   // Home and settings render in portrait, so neither path swaps them.
   const auto orientation = renderer.getOrientation();
   return (!gpio.hasFrontButtons() || SETTINGS.frontButtonFollowOrientation) &&
          (orientation == GfxRenderer::PortraitInverted || orientation == GfxRenderer::LandscapeCounterClockwise);
+#endif
 }
 
 bool MappedInputManager::areSidePageButtonsSwapped() const {
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  return false;
+#else
   switch (renderer.getOrientation()) {
     case GfxRenderer::Portrait:
       return false;
@@ -156,6 +163,7 @@ bool MappedInputManager::areSidePageButtonsSwapped() const {
       return SETTINGS.sideButtonFollowOrientation;
   }
   return false;
+#endif
 }
 
 MappedInputManager::Button MappedInputManager::mapScreenDirection(const Button button) const {
@@ -185,13 +193,25 @@ MappedInputManager::Button MappedInputManager::mapScreenDirection(const Button b
       return button;
   }
 
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  constexpr uint8_t orientation = 0;
+#else
   const uint8_t orientation =
       SETTINGS.frontButtonFollowOrientation ? static_cast<uint8_t>(renderer.getOrientation()) : 0;
+#endif
   return directions[orientation][direction];
 }
 
 bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint8_t) const) const {
   const auto sideLayout = SETTINGS.sideButtonLayout;
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  const bool leftHanded = SETTINGS.menuHandedness == CrossPointSettings::LEFT_HANDED;
+  const uint8_t pageUp = leftHanded ? SETTINGS.frontButtonLeft : SETTINGS.frontButtonRight;
+  const uint8_t pageDown = leftHanded ? SETTINGS.frontButtonRight : SETTINGS.frontButtonLeft;
+#else
+  constexpr uint8_t pageUp = HalGPIO::BTN_UP;
+  constexpr uint8_t pageDown = HalGPIO::BTN_DOWN;
+#endif
 
   switch (button) {
     case Button::Back:
@@ -201,17 +221,33 @@ bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint
       // Logical Confirm maps to user-configured front button.
       return (gpio.*fn)(SETTINGS.frontButtonConfirm);
     case Button::Left:
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      return (gpio.*fn)(leftHanded ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP);
+#else
       // Logical Left maps to user-configured front button.
       return (gpio.*fn)(SETTINGS.frontButtonLeft);
+#endif
     case Button::Right:
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      return (gpio.*fn)(leftHanded ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN);
+#else
       // Logical Right maps to user-configured front button.
       return (gpio.*fn)(SETTINGS.frontButtonRight);
+#endif
     case Button::Up:
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      return (gpio.*fn)(pageUp);
+#else
       // Side buttons remain fixed for Up/Down.
       return (gpio.*fn)(HalGPIO::BTN_UP);
+#endif
     case Button::Down:
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      return (gpio.*fn)(pageDown);
+#else
       // Side buttons remain fixed for Up/Down.
       return (gpio.*fn)(HalGPIO::BTN_DOWN);
+#endif
     case Button::Power:
       // Power button bypasses remapping.
       return (gpio.*fn)(HalGPIO::BTN_POWER);
@@ -219,11 +255,11 @@ bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint
       // Reader page navigation uses side buttons and can be swapped via settings.
       switch (sideLayout) {
         case CrossPointSettings::PREV_NEXT:
-          return (gpio.*fn)(areSidePageButtonsSwapped() ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP);
+          return (gpio.*fn)(areSidePageButtonsSwapped() ? pageDown : pageUp);
         case CrossPointSettings::NEXT_PREV:
-          return (gpio.*fn)(areSidePageButtonsSwapped() ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN);
+          return (gpio.*fn)(areSidePageButtonsSwapped() ? pageUp : pageDown);
         case CrossPointSettings::PREV_PREV:
-          return (gpio.*fn)(HalGPIO::BTN_UP) || (gpio.*fn)(HalGPIO::BTN_DOWN);
+          return (gpio.*fn)(pageUp) || (gpio.*fn)(pageDown);
         case CrossPointSettings::NEXT_NEXT:
         case CrossPointSettings::SIDE_BUTTONS_DISABLED:
         default:
@@ -233,11 +269,11 @@ bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint
       // Reader page navigation uses side buttons and can be swapped via settings.
       switch (sideLayout) {
         case CrossPointSettings::PREV_NEXT:
-          return (gpio.*fn)(areSidePageButtonsSwapped() ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN);
+          return (gpio.*fn)(areSidePageButtonsSwapped() ? pageUp : pageDown);
         case CrossPointSettings::NEXT_PREV:
-          return (gpio.*fn)(areSidePageButtonsSwapped() ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP);
+          return (gpio.*fn)(areSidePageButtonsSwapped() ? pageDown : pageUp);
         case CrossPointSettings::NEXT_NEXT:
-          return (gpio.*fn)(HalGPIO::BTN_UP) || (gpio.*fn)(HalGPIO::BTN_DOWN);
+          return (gpio.*fn)(pageUp) || (gpio.*fn)(pageDown);
         case CrossPointSettings::PREV_PREV:
         case CrossPointSettings::SIDE_BUTTONS_DISABLED:
         default:
@@ -568,7 +604,11 @@ unsigned long MappedInputManager::getHeldTime() const {
 
 MappedInputManager::Labels MappedInputManager::mapLabels(const char* back, const char* confirm, const char* previous,
                                                          const char* next) const {
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  const bool swapLabels = SETTINGS.menuHandedness != CrossPointSettings::LEFT_HANDED;
+#else
   const bool swapLabels = isNavDirectionSwapped();
+#endif
   const char* leftLabel = swapLabels ? next : previous;
   const char* rightLabel = swapLabels ? previous : next;
 
@@ -578,6 +618,12 @@ MappedInputManager::Labels MappedInputManager::mapLabels(const char* back, const
 MappedInputManager::Labels MappedInputManager::mapDirectionalLabels(const char* back, const char* confirm,
                                                                     const char* left, const char* right, const char* up,
                                                                     const char* down) const {
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  (void)left;
+  (void)right;
+  const bool leftHanded = SETTINGS.menuHandedness == CrossPointSettings::LEFT_HANDED;
+  return mapFrontLabels(back, confirm, leftHanded ? up : down, leftHanded ? down : up);
+#else
   const auto labelForButton = [&](const Button rawButton) {
     if (mapScreenDirection(Button::ScreenLeft) == rawButton) return left;
     if (mapScreenDirection(Button::ScreenRight) == rawButton) return right;
@@ -586,7 +632,35 @@ MappedInputManager::Labels MappedInputManager::mapDirectionalLabels(const char* 
     return "";
   };
   return mapFrontLabels(back, confirm, labelForButton(Button::Left), labelForButton(Button::Right));
+#endif
 }
+
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+MappedInputManager::Labels MappedInputManager::mapPageLabels(const char* back, const char* confirm,
+                                                             const char* previous, const char* next) const {
+  const char* up = "";
+  const char* down = "";
+  switch (SETTINGS.sideButtonLayout) {
+    case CrossPointSettings::PREV_NEXT:
+      up = previous;
+      down = next;
+      break;
+    case CrossPointSettings::NEXT_PREV:
+      up = next;
+      down = previous;
+      break;
+    case CrossPointSettings::SIDE_BUTTONS_DISABLED:
+      break;
+    case CrossPointSettings::NEXT_NEXT:
+      up = down = next;
+      break;
+    case CrossPointSettings::PREV_PREV:
+      up = down = previous;
+      break;
+  }
+  return mapDirectionalLabels(back, confirm, previous, next, up, down);
+}
+#endif
 
 MappedInputManager::Labels MappedInputManager::mapFrontLabels(const char* back, const char* confirm, const char* left,
                                                               const char* right) const {
@@ -614,6 +688,11 @@ MappedInputManager::Labels MappedInputManager::mapFrontLabels(const char* back, 
 }
 
 std::array<uint8_t, 4> MappedInputManager::frontButtonsInPhysicalOrder() {
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  if (SETTINGS.menuHandedness != CrossPointSettings::LEFT_HANDED) {
+    return {HalGPIO::BTN_RIGHT, HalGPIO::BTN_LEFT, HalGPIO::BTN_CONFIRM, HalGPIO::BTN_BACK};
+  }
+#endif
   if (BoardConfig::isOnePage()) {
     return {HalGPIO::BTN_BACK, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT, HalGPIO::BTN_CONFIRM};
   }

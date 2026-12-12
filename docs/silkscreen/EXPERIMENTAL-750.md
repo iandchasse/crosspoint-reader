@@ -17,9 +17,9 @@ The SDK derives the profile from Silkscreen: battery estimator/cutoff,
 RTC, SDMMC, pin parking, radio limits and sleep policy remain the board's.
 The controller is fixed, with no probe or retained probe verdict. SPI is 10 MHz
 and BUSY is active-low. This environment compiles out touch and frontlight;
-use the four front keys, with no side or power button. Physical Right wakes
-the device; its wake contact is consumed until release. See
-[four-button controls](FOUR-BUTTON-CONTROLS.md) for the keyboard and Sleep menu.
+all physical keys and the normal power-button sleep/wake are enabled. See
+[large-panel controls](LARGE-PANEL-CONTROLS.md) for the right-handed default,
+left-handed menus and directional mapping. Reading Orientation stays separate.
 It retains the existing 800×480 layout and font settings.
 
 The panel path adapts `Gdey075t7Driver` from

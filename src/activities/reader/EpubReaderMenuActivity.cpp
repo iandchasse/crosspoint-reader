@@ -144,10 +144,12 @@ void EpubReaderMenuActivity::activateIndex(const int index) {
     optionPopup.show(StrId::STR_ORIENTATION, orientationLabels.data(), static_cast<int>(orientationLabels.size()),
                      pendingOrientation, [this](int idx) {
                        pendingOrientation = idx;
-                       // Rotate the menu immediately. Only the renderer turns;
-                       // SETTINGS.orientation stays unchanged so the reader's
-                       // result handler still detects the change and reflows.
+      // Rotate the menu immediately. Only the renderer turns;
+      // SETTINGS.orientation stays unchanged so the reader's
+      // result handler still detects the change and reflows.
+#if !FREEINK_SILKSCREEN_LARGE_PANEL
                        ReaderUtils::applyOrientation(renderer, pendingOrientation);
+#endif
                        app.setDevice(uiTarget.deviceContext());  // hit rects follow the new frame
                        requestUpdate(true);
                      });

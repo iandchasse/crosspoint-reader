@@ -7,10 +7,10 @@ circuit specifies a 24-pin 0.5 mm FPC, 3.3 V logic, a 47 µH inductor and a
 connector orientation and the display rail under load. Use keys on this build.
 Touch, frontlight and grayscale are disabled. EPUB images use black-and-white
 dithering, and the text anti-aliasing setting has no effect on this panel.
-Only the four front keys are used; side and power inputs are disabled.
-Physical Right wakes the device and its wake contact is consumed until
-release. See [four-button controls](FOUR-BUTTON-CONTROLS.md) for keyboard entry,
-the Sleep menu and the required wake/current checks.
+All physical keys and the normal power-button sleep/wake are enabled. See
+[large-panel controls](LARGE-PANEL-CONTROLS.md) for the right-handed default,
+left-handed menus, directional mapping and wake/current checks. Reading
+Orientation stays separate.
 
 Build and freeze the firmware from `crosspoint-reader` in Git Bash.
 

@@ -1,5 +1,11 @@
 # Upstreaming the 4.26" Silkscreen to CrossPoint and the FreeInk SDK
 
+The experimental 5.76/7.5-inch targets now use
+[full controls and menu handedness](LARGE-PANEL-CONTROLS.md). Their handedness
+policy and retained disabled four-key fallback stay downstream, outside this
+4.26-inch device series. Shared cover-grid/key-access fixes remain separate
+firmware candidates; do not tie their extraction to these panel preferences.
+
 Updated **2026-10-21** after the [departure audit](DEPARTURE-AUDIT.md), a behavior-preserving cleanup pass, and the owner's direction to upstream the reusable firmware features first. No upstream topic branches or PRs have been created; the published fork remains the working line. CrossInk and the 3.68" variant are outside the first device series.
 
 [Implementation Discussion #1](https://github.com/iandchasse/crosspoint-reader/discussions/1) is published in this fork's Ideas category for CrossPoint/FreeInk maintainer feedback. It covers the full feature inventory, proposed interfaces and contribution order, evidence limits, and the latest checked upstream commits. Publication does not establish upstream agreement on the proposals.

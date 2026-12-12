@@ -65,6 +65,7 @@
 #include "sync/SyncEngine.h"
 #include "util/BookmarkUtil.h"
 #include "util/ButtonNavigator.h"
+#include "util/MenuOrientation.h"
 #include "util/RenderWatchdogProgress.h"
 #include "util/ScreenshotUtil.h"
 
@@ -2170,7 +2171,12 @@ void EpubReaderActivity::renderBook() {
     ++overlayPaintsAfterRender;
     renderOverlay();
     // An open option picker rides on top of the freshly drawn panel.
-    if (overlayPopup.isActive()) overlayPopup.render(renderer);
+    if (overlayPopup.isActive()) {
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      MenuOrientationScope menuFrame(renderer);
+#endif
+      overlayPopup.render(renderer);
+    }
     // FAST, same as openOverlay: HALF's inverting pass flashes the sheet
     // (white, in night mode) on every repaint under an open panel. Any AA
     // residue a FAST differential leaves under the chrome has not shown in
@@ -2960,6 +2966,9 @@ void EpubReaderActivity::closeOverlayToPage() {
 
 void EpubReaderActivity::renderOverlay() {
   if (!epub || !section || !toolbarUi) return;
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  MenuOrientationScope menuFrame(renderer);
+#endif
 
   ReaderToolbarUi::Model model;
   // The toolbar's tool pill is the button-navigation cursor: tap-first on touch-only boards (same
@@ -3318,6 +3327,9 @@ void EpubReaderActivity::handleOverlayInput() {
 // on dismissal is the popup gate's restore in handleOverlayInput().
 void EpubReaderActivity::paintOverlayPopup() {
   RenderLock lock;
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  MenuOrientationScope menuFrame(renderer);
+#endif
   settleOverlayRefresh();
   overlayPopup.render(renderer);
   pushOverlayRefresh();

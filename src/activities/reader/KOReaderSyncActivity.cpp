@@ -341,7 +341,9 @@ void KOReaderSyncActivity::performUpload() {
 
 void KOReaderSyncActivity::onEnter() {
   Activity::onEnter();
+#if !FREEINK_SILKSCREEN_LARGE_PANEL
   ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
+#endif
 
   resetUi();
   app.on(ACTION_ROW, &KOReaderSyncActivity::onResultRow, this);

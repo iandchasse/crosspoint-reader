@@ -319,6 +319,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // EPUB reading orientation settings
   // 0 = portrait (default), 1 = landscape clockwise, 2 = inverted, 3 = landscape counter-clockwise
   uint8_t orientation = PORTRAIT;
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  enum MENU_HANDEDNESS { RIGHT_HANDED, LEFT_HANDED, MENU_HANDEDNESS_COUNT };
+  uint8_t menuHandedness = RIGHT_HANDED;
+#endif
   // Button layouts (front layout retained for migration only)
   uint8_t frontButtonLayout = BACK_CONFIRM_LEFT_RIGHT;
   uint8_t sideButtonLayout = PREV_NEXT;

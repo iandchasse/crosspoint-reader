@@ -35,6 +35,7 @@
 #include "util/BmpViewerActivity.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
+#include "util/MenuOrientation.h"
 #if FREEINK_CAP_POWER_POLICY
 #include "util/RenderWatchdog.h"
 #endif
@@ -217,6 +218,10 @@ void ActivityManager::loop() {
       } else {
         currentActivity = std::move(stackActivities.back());
         stackActivities.pop_back();
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+        renderer.setOrientation(currentActivity->usesReaderOrientation() ? currentActivity->orientationBeforePush
+                                                                         : menuOrientation());
+#endif
         LOG_DBG("ACT", "Popped from activity stack, new size = %zu", stackActivities.size());
         // Handle result if necessary
         if (currentActivity->resultHandler) {
@@ -252,6 +257,9 @@ void ActivityManager::loop() {
         }
       } else if (pendingAction == PendingAction::Push) {
         // Move current activity to stack
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+        currentActivity->orientationBeforePush = renderer.getOrientation();
+#endif
         stackActivities.push_back(std::move(currentActivity));
         // The parent's header back rect must not route taps on the pushed
         // screen (which may draw no header of its own).
@@ -261,6 +269,9 @@ void ActivityManager::loop() {
       ++screenVisit;
       pendingAction = PendingAction::None;
       currentActivity = std::move(pendingActivity);
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      if (!currentActivity->usesReaderOrientation()) renderer.setOrientation(menuOrientation());
+#endif
 
       lock.unlock();  // onEnter may acquire its own lock
       currentActivity->onEnter();
@@ -301,6 +312,9 @@ void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   } else {
     // No current activity, safe to launch immediately
     currentActivity = std::move(newActivity);
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+    if (!currentActivity->usesReaderOrientation()) renderer.setOrientation(menuOrientation());
+#endif
     currentActivity->onEnter();
   }
 }

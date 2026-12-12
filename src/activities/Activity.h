@@ -23,6 +23,9 @@ class Activity {
 
   ActivityResultHandler resultHandler;
   ActivityResult result;
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  GfxRenderer::Orientation orientationBeforePush = GfxRenderer::Portrait;
+#endif
 
  public:
   explicit Activity(std::string name, GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -49,6 +52,10 @@ class Activity {
   // transitions so no filesystem code races a raw SD-card owner.
   virtual bool requiresExclusiveStorageLoop() const { return false; }
   virtual bool isReaderActivity() const { return false; }
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  // Page overlays use existing layout coordinates; menus use their own orientation.
+  virtual bool usesReaderOrientation() const { return isReaderActivity(); }
+#endif
   virtual bool acceptsRemoteInput() const { return false; }
   // The screen shows a front-light switch-on's "no light" result itself
   // (HalFrontlight::takeNoLightNotice()), so the loop does not pop it up.

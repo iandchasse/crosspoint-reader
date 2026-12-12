@@ -192,9 +192,13 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiScreen& screen) {
   char readout[16];
   snprintf(readout, sizeof(readout), "%d%%", percent);
   char hint1[64];
-  snprintf(hint1, sizeof(hint1), "%s %d%%", I18N.get(StrId::STR_STEP_HINT_FRONT), kSmallStep);
+  snprintf(hint1, sizeof(hint1), "%s %d%%",
+           I18N.get(FREEINK_SILKSCREEN_LARGE_PANEL ? StrId::STR_STEP_HINT_SIDE : StrId::STR_STEP_HINT_FRONT),
+           kSmallStep);
   char hint2[64];
-  snprintf(hint2, sizeof(hint2), "%s %d%%", I18N.get(StrId::STR_STEP_HINT_SIDE), kLargeStep);
+  snprintf(hint2, sizeof(hint2), "%s %d%%",
+           I18N.get(FREEINK_SILKSCREEN_LARGE_PANEL ? StrId::STR_STEP_HINT_FRONT : StrId::STR_STEP_HINT_SIDE),
+           kLargeStep);
 
   char keypadHint[64];
   snprintf(keypadHint, sizeof(keypadHint), tr(STR_HOLD_FOR_PERCENT_KEYPAD), tr(STR_SELECT));
@@ -265,8 +269,13 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
 
 void EpubReaderPercentSelectionActivity::render(RenderLock&&) {
   renderUi();
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  const auto labels = keypadActive ? mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_SELECT), "<", ">", "^", "v")
+                                   : mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_SELECT), "-", "+", "+", "-");
+#else
   const auto labels = keypadActive ? mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_SELECT), "<", ">", "^", "v")
                                    : mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), "-", "+");
+#endif
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 }

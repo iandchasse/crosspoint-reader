@@ -162,12 +162,15 @@ class MappedInputManager {
   bool wasLightPanelGesture() const;
   unsigned long getHeldTime() const;
   Labels mapLabels(const char* back, const char* confirm, const char* previous, const char* next) const;
-  // Fixed logical roles: retain front-button remapping without an orientation swap.
+  // Labels for the configured front-key roles, without an orientation swap.
   Labels mapFrontLabels(const char* back, const char* confirm, const char* left, const char* right) const;
   // Maps four screen-direction labels onto the two physical front-button roles
   // using the same live-orientation transform as ScreenLeft/Right/Up/Down.
   Labels mapDirectionalLabels(const char* back, const char* confirm, const char* left, const char* right,
                               const char* up, const char* down) const;
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  Labels mapPageLabels(const char* back, const char* confirm, const char* previous, const char* next) const;
+#endif
   // Raw front button indices from left to right on the device.
   static std::array<uint8_t, 4> frontButtonsInPhysicalOrder();
   // Returns the raw front button index that was pressed this frame (or -1 if none).

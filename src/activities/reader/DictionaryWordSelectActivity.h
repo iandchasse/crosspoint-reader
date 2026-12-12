@@ -29,6 +29,9 @@ class DictionaryWordSelectActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  bool usesReaderOrientation() const override { return true; }
+#endif
 
  private:
   enum class Popup : uint8_t { None, Busy, NotFound, Error };

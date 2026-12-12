@@ -327,7 +327,16 @@ void OpdsBookBrowserActivity::drawFooter() {
         confirmLabel = entries[nav.selected].purchase ? tr(STR_OPDS_BUY) : tr(STR_DOWNLOAD);
       }
       const char* searchLabel = (hasSearch() && nav.selected == 0) ? tr(STR_SEARCH) : tr(STR_DIR_UP);
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      if (!pageNextHref.empty() || !pagePrevHref.empty() || !pageFirstHref.empty() || !pageLastHref.empty()) {
+        labels = mappedInput.mapPageLabels(tr(STR_BACK), confirmLabel, pagePrevHref.empty() ? "" : "<",
+                                           pageNextHref.empty() ? "" : ">");
+      } else {
+        labels = mappedInput.mapLabels(tr(STR_BACK), confirmLabel, searchLabel, tr(STR_DIR_DOWN));
+      }
+#else
       labels = mappedInput.mapLabels(tr(STR_BACK), confirmLabel, searchLabel, tr(STR_DIR_DOWN));
+#endif
       break;
     }
     case State::DOWNLOADING:

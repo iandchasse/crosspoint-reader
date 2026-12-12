@@ -1,7 +1,14 @@
-# Four-button controls for the large experimental panels
+# Retained four-button fallback
 
-The `silkscreen-750-experimental` and `silkscreen-576-experimental` CrossPoint
-builds use only the four front ADC buttons: Back, Select, Left and Right.
+This describes the disabled fallback. Current experimental 5.76/7.5-inch
+builds use [full controls and menu handedness](LARGE-PANEL-CONTROLS.md).
+The fallback remains behind `FREEINK_SILKSCREEN_FRONT_KEYS_ONLY=0`, with its
+profile derivation and tests retained for boards that lack the other keys.
+It is an archival reference, not a supported alternate build switch. Reusing
+it requires adapting the profiles and the new handedness mapping together.
+
+When enabled, this fallback limits the `silkscreen-750-experimental` and
+`silkscreen-576-experimental` builds to Back, Select, Left and Right.
 Their SDK profiles disable the side ladder and physical power input. The
 4.26-inch and 3.68-inch profiles keep their existing inputs and wake source.
 There are no new settings, tasks or framebuffer allocations.

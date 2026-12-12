@@ -1042,7 +1042,12 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
   const bool hasSavedPassword = !networks.empty() && networks[selectedNetworkIndex].hasSavedPassword;
   const char* forgetLabel = hasSavedPassword ? tr(STR_FORGET_BUTTON) : "";
 
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  const auto labels = mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_CONNECT), forgetLabel, tr(STR_RETRY),
+                                                       tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+#else
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_CONNECT), forgetLabel, tr(STR_RETRY));
+#endif
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 

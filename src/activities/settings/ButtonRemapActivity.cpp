@@ -49,9 +49,17 @@ void ButtonRemapActivity::loop() {
       exitAction = ExitAction::Reset;
     }
 #endif
-    if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+    // The remapped Up/Down roles are front keys on these panels.
+    const bool resetReleased = gpio.wasReleased(HalGPIO::BTN_UP);
+    const bool cancelReleased = gpio.wasReleased(HalGPIO::BTN_DOWN);
+#else
+    const bool resetReleased = mappedInput.wasReleased(MappedInputManager::Button::Up);
+    const bool cancelReleased = mappedInput.wasReleased(MappedInputManager::Button::Down);
+#endif
+    if (resetReleased) {
       exitAction = ExitAction::Reset;
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
+    } else if (cancelReleased) {
       exitAction = ExitAction::Cancel;
     }
   }
@@ -233,18 +241,32 @@ const char* ButtonRemapActivity::getRoleName(const uint8_t roleIndex) {
     case 1:
       return tr(STR_CONFIRM);
     case 2:
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      return SETTINGS.menuHandedness == CrossPointSettings::LEFT_HANDED ? tr(STR_DIR_UP) : tr(STR_DIR_DOWN);
+#else
       return tr(STR_DIR_LEFT);
+#endif
     case 3:
     default:
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+      return SETTINGS.menuHandedness == CrossPointSettings::LEFT_HANDED ? tr(STR_DIR_DOWN) : tr(STR_DIR_UP);
+#else
       return tr(STR_DIR_RIGHT);
+#endif
   }
 }
 
 const char* ButtonRemapActivity::getHardwareName(const uint8_t buttonIndex) const {
   static constexpr StrId standardNames[] = {StrId::STR_HW_BACK_LABEL, StrId::STR_HW_CONFIRM_LABEL,
                                             StrId::STR_HW_LEFT_LABEL, StrId::STR_HW_RIGHT_LABEL};
+#if !FREEINK_SILKSCREEN_LARGE_PANEL
   static constexpr StrId onePageNames[] = {StrId::STR_HW_BACK_LABEL, StrId::STR_HW_ONEPAGE_LEFT_LABEL,
                                            StrId::STR_HW_ONEPAGE_RIGHT_LABEL, StrId::STR_HW_ONEPAGE_CONFIRM_LABEL};
+#endif
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  // Hardware names describe PCB markings, independent of the menu's rotation.
+  if (buttonIndex < std::size(standardNames)) return I18N.get(standardNames[buttonIndex]);
+#else
   const auto buttons = MappedInputManager::frontButtonsInPhysicalOrder();
   const auto* names = BoardConfig::isOnePage() ? onePageNames : standardNames;
   for (size_t i = 0; i < buttons.size(); ++i) {
@@ -252,5 +274,6 @@ const char* ButtonRemapActivity::getHardwareName(const uint8_t buttonIndex) cons
       return I18N.get(names[i]);
     }
   }
+#endif
   return "Unknown";
 }

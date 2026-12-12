@@ -1098,9 +1098,14 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   interactions.publish();
   interactionsReady = true;
 
+#if FREEINK_SILKSCREEN_LARGE_PANEL
+  const auto labels = mappedInput.mapDirectionalLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_LEFT),
+                                                       tr(STR_DIR_RIGHT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+#else
   const auto labels = mappedInput.mapFrontLabels(choosingRow ? tr(STR_CANCEL) : tr(STR_BACK), tr(STR_SELECT),
                                                  choosingRow ? tr(STR_DIR_UP) : tr(STR_DIR_LEFT),
                                                  choosingRow ? tr(STR_DIR_DOWN) : tr(STR_DIR_RIGHT));
+#endif
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   if (!mappedInput.hasOnlyFrontButtons()) GUI.drawSideButtonHints(renderer, ">", "<");
