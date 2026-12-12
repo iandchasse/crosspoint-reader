@@ -9,6 +9,10 @@
 
 #include "ButtonNavigator.h"
 
+namespace BoardConfig {
+constexpr bool hasHorizontalKeys() { return true; }  // Both fixture profiles have Left/Right.
+}  // namespace BoardConfig
+
 namespace fui = freeink::ui;
 unsigned long clockMs = 1000;
 unsigned long millis() { return clockMs; }
@@ -131,6 +135,7 @@ class KeyboardEntryActivity {
   void clampSelection();
   void moveSelectionRow(int);
   void moveSelectionCol(int);
+  void moveSelectionLinear(int);
   bool syncSelectionToValue(int16_t) { return false; }
   bool cursorPositionFromPoint(int, int, size_t&) const { return false; }
   void requestUpdate() { ++repaints; }

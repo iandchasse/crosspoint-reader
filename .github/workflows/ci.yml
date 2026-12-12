@@ -129,6 +129,8 @@ jobs:
 
           - env: onepage
             asset: firmware-onepage.bin
+          - env: ws397
+            asset: firmware-ws397.bin
     steps:
       - uses: actions/checkout@v6
         with:

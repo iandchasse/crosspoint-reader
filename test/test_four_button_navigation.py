@@ -37,7 +37,8 @@ def main():
                 "auto activateSelection = [this] { activated = selectorIndex; };\n" + loop[start:end + 1] + "\n}\n")
     snippets = "".join(function(keyboard, signature) for signature in (
         "void KeyboardEntryActivity::loop()", "void KeyboardEntryActivity::moveSelectionRow(",
-        "void KeyboardEntryActivity::moveSelectionCol(", "void KeyboardEntryActivity::clampSelection()",
+        "void KeyboardEntryActivity::moveSelectionCol(", "void KeyboardEntryActivity::moveSelectionLinear(",
+        "void KeyboardEntryActivity::clampSelection()",
         "const fui::KeyboardKey* KeyboardEntryActivity::selectedKey() const",
         "size_t KeyboardEntryActivity::utf8Prev(", "size_t KeyboardEntryActivity::utf8Next(",
     ))

@@ -71,8 +71,10 @@ fi
 # atexit for an empty string: lib/Epub's Epub.cpp (the GIF generation mutex),
 # BookMetadataCache.cpp (the size-window mutex) and the SDK Opds lib's
 # OpdsFeedParser.cpp (kNoValue); any other is new and needs a look.
+# Epub's initializer now takes makeCachePath's name, its first function;
+# the linked initializer still only creates the same static GIF mutex.
 reader_init='_GLOBAL__sub_I_.*(CrossPointWebServer|WebDAV|Hyphenat|ImageBlock|ImageDecoder|[0-9]library|Library|Epub|Xtc|Section|ChapterHtml|BookMetadata|Opds|KOReader|Reader|Plugin|Catalog)'
-allowed_init='_GLOBAL__sub_I__Z34getLanguageHyphenatorForPrimaryTag|_GLOBAL__sub_I__ZN10ImageBlockC2|_GLOBAL__sub_I__ZN19ImageDecoderFactory11jpegDecoderE|_GLOBAL__sub_I__ZN7library16libraryIndexPathEv|_GLOBAL__sub_I__ZN4EpubC2ENSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKS5_|_GLOBAL__sub_I__ZN17BookMetadataCache10beginWriteEv|_GLOBAL__sub_I__ZN14OpdsFeedParser20setPreferredLanguageEPKc'
+allowed_init='_GLOBAL__sub_I__Z34getLanguageHyphenatorForPrimaryTag|_GLOBAL__sub_I__ZN10ImageBlockC2|_GLOBAL__sub_I__ZN19ImageDecoderFactory11jpegDecoderE|_GLOBAL__sub_I__ZN7library16libraryIndexPathEv|_GLOBAL__sub_I__ZN4EpubC2ENSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERKS5_|_GLOBAL__sub_I__ZN17BookMetadataCache10beginWriteEv|_GLOBAL__sub_I__ZN14OpdsFeedParser20setPreferredLanguageEPKc|_GLOBAL__sub_I__ZN4Epub13makeCachePathERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES7_S7_$'
 if hits=$(grep -E "$reader_init" <<<"$raw" | grep -v -E "$allowed_init"); then
   echo "A static initialiser from reader code runs in ${env} (not in the allow-list):"
   echo "$hits" | head -40
