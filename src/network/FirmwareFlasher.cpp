@@ -1,6 +1,8 @@
 #include "FirmwareFlasher.h"
 
 #include <Arduino.h>
+#include <BoardConfig.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <esp_ota_ops.h>
@@ -65,6 +67,8 @@ const char* resultName(Result r) {
       return "WRITE_FAIL";
     case Result::OTADATA_FAIL:
       return "OTADATA_FAIL";
+    case Result::POWER_UNSAFE:
+      return "POWER_UNSAFE";
   }
   return "?";
 }
@@ -313,10 +317,15 @@ Result flashFromSdPath(const char* sdPath, ProgressCb onProgress, void* ctx, boo
 
   // Interleave erase + write so the progress bar advances 0→100% smoothly
   // rather than stalling for several seconds during a single up-front erase.
+  const bool checkPower = BoardConfig::isSilkscreen();
   size_t streamPos = 0;
   size_t erasedUpto = 0;
   while (streamPos < firmwareSize) {
     if (streamPos >= erasedUpto) {
+      if (checkPower && powerManager.firmwareUpdateBlockedByBattery()) {
+        file.close();
+        return Result::POWER_UNSAFE;
+      }
       size_t eraseLen = std::min<size_t>(BLK, dest->size - streamPos);
       eraseLen = (eraseLen + SEC - 1) & ~(SEC - 1);
       eraseLen = std::min<size_t>(eraseLen, dest->size - streamPos);
@@ -347,6 +356,7 @@ Result flashFromSdPath(const char* sdPath, ProgressCb onProgress, void* ctx, boo
   }
   file.close();
 
+  if (checkPower && powerManager.firmwareUpdateBlockedByBattery()) return Result::POWER_UNSAFE;
   if (!ota_boot::switchTo(dest)) {
     LOG_ERR("FLASH", "otadata switch failed");
     return Result::OTADATA_FAIL;

@@ -6,6 +6,8 @@
 
 namespace testsuite {
 
+class TestScreen;
+
 // A question with up to four answers, for an observation only the operator can
 // make (TestScreen::ask()). Keys: Up/Down and Confirm, Back backs out; touch: tap
 // an answer, or outside to back out. The result carries the answer's index in
@@ -14,8 +16,13 @@ namespace testsuite {
 class TestChoiceActivity final : public Activity {
  public:
   TestChoiceActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const char* heading, const char* body,
-                     const char* const* answers, int count)
-      : Activity("TestChoice", renderer, mappedInput), heading(heading), body(body), answers(answers), count(count) {}
+                     const char* const* answers, int count, TestScreen* observer = nullptr)
+      : Activity("TestChoice", renderer, mappedInput),
+        heading(heading),
+        body(body),
+        answers(answers),
+        count(count),
+        observer(observer) {}
 
   void onEnter() override;
   void loop() override;
@@ -26,6 +33,7 @@ class TestChoiceActivity final : public Activity {
   const char* body;
   const char* const* answers;
   int count;
+  TestScreen* observer;  // Its suspended parent remains alive for this child activity.
   OptionPopup popup;
 };
 

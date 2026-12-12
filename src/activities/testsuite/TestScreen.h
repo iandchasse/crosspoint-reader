@@ -92,6 +92,9 @@ class TestScreen : public Activity, protected UiAppHost {
   virtual void onLightLoadConfirmed(LightLoad) {}
   // The operator's answer to ask(): the answer's index, or -1 after Back.
   virtual void onAnswer(int /*question*/, int /*answer*/) {}
+  // An opt-in question can keep electrical observations running while its own menu takes input.
+  virtual void onQuestionTick() {}
+  friend class TestChoiceActivity;
   // Back (the key, the header's back button or Exit): true when the test used
   // it (to end a run, or leave a sub-mode) and stays open.
   virtual bool onBack() { return false; }
@@ -111,7 +114,8 @@ class TestScreen : public Activity, protected UiAppHost {
   // Asks for something only the operator can observe (an LED, a meter): up to
   // four answers, picked with Up/Down and Confirm or by a tap. onAnswer() gets
   // `question` back with the answer. The strings must outlive the prompt.
-  bool ask(int question, const char* heading, const char* body, const char* const* answers, int count);
+  bool ask(int question, const char* heading, const char* body, const char* const* answers, int count,
+           bool observe = false);
   // Milliseconds since the last key edge or touch contact on this screen.
   unsigned long msSinceInput() const;
   // The next repaint of this screen is a HALF refresh, which clears what a

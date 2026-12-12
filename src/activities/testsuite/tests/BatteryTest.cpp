@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "ChargeBench.h"
 #include "TestFactories.h"
 #include "TestNames.h"
 #include "TextBuffer.h"
@@ -47,8 +48,11 @@ constexpr int STEP_FINE_MV = 10;
 constexpr int STEP_COARSE_MV = 100;
 constexpr int METER_MAX_MV = 5000;
 
+constexpr int QUESTION_SOURCE = 1;
+constexpr const char* SOURCE_ANSWERS[] = {"J5 only, D2 dark", "USB or unconfirmed"};
 constexpr char INTRO[] =
-    "Measure P+ at J5 or across the cell and enter it: Left/Right -/+10 mV, Up/Down +/-100 mV. Confirm records. "
+    "Measure P+ at J5 or across the cell and enter it: Left/Right -/+10 mV, Up/Down +/-100 mV. Confirm verifies the "
+    "shown meter reading and source. "
     "Repeat on battery, on USB with a cell, and on USB with no cell (cold boot).";
 constexpr char CHARGING_NOTE[] = "Charging: P+ follows the charger's output, not the cell's state of charge.";
 
@@ -88,9 +92,34 @@ class BatteryTest final : public TestScreen {
   }
 
   void onSlot(const Slot slot) override {
-    if (slot == Slot::Confirm) recordReading();
+    if (slot == Slot::Confirm) {
+      if (millis() - sampledAt > 2500) {
+        record(Verdict::Info, "reason=waiting_for_quiet_sample");
+        return;
+      }
+      confirmedBatteryPhase = batteryPhase && currentBatteryPhase();
+      if (!meterEntered) meterMv = roundTo10(pPlusMv);
+      snprintf(meterPrompt, sizeof(meterPrompt),
+               "DMM reads %d mV? Back to correct it. Confirm J5 is the only source, VBUS off and D2 dark, or select "
+               "USB/unconfirmed.",
+               meterMv);
+      ask(QUESTION_SOURCE, "DMM and power source", meterPrompt, SOURCE_ANSWERS, 2, true);
+    }
     if (slot == Slot::Left) adjustMeter(-STEP_FINE_MV);
     if (slot == Slot::Right) adjustMeter(+STEP_FINE_MV);
+  }
+
+  void onAnswer(int question, int answer) override {
+    if (question != QUESTION_SOURCE || answer < 0) return;
+    onQuestionTick();
+    batteryPhase = confirmedBatteryPhase;
+    meterEntered = true;
+    recordReading(answer == 0);
+  }
+
+  void onQuestionTick() override {
+    // Preserve the quiet ADC window while the confirmation dialog refreshes the panel.
+    confirmedBatteryPhase = confirmedBatteryPhase && currentBatteryPhase();
   }
 
   void onStep(const int direction) override { adjustMeter(direction * STEP_COARSE_MV); }
@@ -114,7 +143,9 @@ class BatteryTest final : public TestScreen {
 
   void sample() {
     const BatteryMonitor battery;
-    sampledAt = millis();
+    const unsigned long now = millis();
+    if (now - sampledAt > 2500) windowCount = windowHead = 0;
+    sampledAt = now;
     pPlusMv = battery.readMillivoltsAveraged(OVERSAMPLE);
     const int8_t pin = BoardConfig::ACTIVE.batteryAdc;
     singlePinMv = pin >= 0 ? static_cast<uint16_t>(freeink::adc::readMilliVolts(static_cast<uint8_t>(pin))) : 0;
@@ -123,9 +154,20 @@ class BatteryTest final : public TestScreen {
     externalPower = battery.isExternalPowerPresent(&externalKnown);
     radioOn = WiFi.getMode() != WIFI_MODE_NULL;
     noCellNotice = powerManager.noChargeableCell();
+    batteryPhase = currentBatteryPhase();
+    if (!batteryPhase) {
+      windowCount = windowHead = 0;
+      return;
+    }
     window[windowHead] = pinMv();
     windowHead = static_cast<uint8_t>((windowHead + 1) % WINDOW);
     if (windowCount < WINDOW) ++windowCount;
+  }
+
+  bool currentBatteryPhase() const {
+    const auto stat = BatteryMonitor::chargeLadderDiagnostics();
+    return externalKnown && !externalPower && stat.published == BoardConfig::ChargeState::OnBattery &&
+           chargebench::current(stat, millis());
   }
 
   // The pin's average, back through the divider.
@@ -144,11 +186,7 @@ class BatteryTest final : public TestScreen {
     if (windowCount == 0) lo = 0;
   }
 
-  bool cellPresent() const { return pPlusMv >= BatteryMonitor::CELL_PRESENT_MIN_MV; }
-  bool onExternalPower() const {
-    return (externalKnown && externalPower) || charge == BoardConfig::ChargeState::NoBattery;
-  }
-
+  bool hasUsableNodeVoltage() const { return pPlusMv >= BatteryMonitor::CELL_PRESENT_MIN_MV; }
   // What the main loop's cutoff would compare this reading with (without taking
   // a reading of its own): writes the text, returns the margin in mV when judged.
   bool cutoffMargin(char* text, const size_t size, int& margin) const {
@@ -157,12 +195,10 @@ class BatteryTest final : public TestScreen {
       snprintf(text, size, "none on this board");
       return false;
     }
-    if (onExternalPower()) {
-      snprintf(text, size, "not judged: external power");
-      return false;
-    }
-    if (!cellPresent()) {
-      snprintf(text, size, "not judged: no cell");
+    const auto state = BatteryMonitor::chargeStatus();
+    if (BatteryMonitor::confirmedExternalIdle() || state == BoardConfig::ChargeState::Complete ||
+        state == BoardConfig::ChargeState::NoBattery) {
+      snprintf(text, size, "USB supplies the reader");
       return false;
     }
     const int allowance = radioOn ? policy.cutoffRadioAllowanceMv : 0;
@@ -172,24 +208,23 @@ class BatteryTest final : public TestScreen {
     return true;
   }
 
-  void recordReading() {
+  void recordReading(bool batteryOnly) {
+    batteryPhase = batteryPhase && currentBatteryPhase();
     char fails[64] = "";
     const auto fail = [&fails](const char* what) { addFailure(fails, sizeof(fails), what); };
     const int error = static_cast<int>(pPlusMv) - meterMv;
     if (meterEntered && abs(error) > METER_TOLERANCE_MV) fail("meter");
     const uint16_t pin = pinMv();
-    // While charging or at Complete, P+ is the charger's output (CV 4.2 V +/-1 %
-    // plus the path's I*R), not the cell's: the range is not judged then.
+    // A powered BQ21040 can hold even an empty socket near float. Judge the cell range on battery only.
     constexpr uint16_t pinLo = PIN_MIN_MV - PIN_ADC_TOLERANCE_MV;
     constexpr uint16_t pinHi = PIN_MAX_MV + PIN_ADC_TOLERANCE_MV;
-    const bool rangeJudged =
-        cellPresent() && charge != BoardConfig::ChargeState::Charging && charge != BoardConfig::ChargeState::Complete;
+    const bool rangeJudged = batteryOnly && batteryPhase;
     if (rangeJudged && (pin < pinLo || pin > pinHi)) fail("pin_range");
     uint16_t lo = 0;
     uint16_t hi = 0;
     windowRange(lo, hi);
     const uint16_t spread = static_cast<uint16_t>(hi - lo);
-    const bool spreadJudged = windowCount >= WINDOW && !onExternalPower();
+    const bool spreadJudged = batteryOnly && batteryPhase && windowCount == WINDOW;
     if (spreadJudged && spread > SPREAD_MAX_PIN_MV) fail("spread");
     char range[16] = "n/a";
     if (rangeJudged) snprintf(range, sizeof(range), "%u-%u", pinLo, pinHi);
@@ -209,17 +244,19 @@ class BatteryTest final : public TestScreen {
     } else {
       snprintf(meter, sizeof(meter), "none");
     }
-    const Verdict verdict = fails[0] != '\0' ? Verdict::Fail : meterEntered ? Verdict::Pass : Verdict::Info;
+    if (batteryOnly && !batteryPhase) fail("source");
+    const Verdict verdict = fails[0] ? Verdict::Fail : spreadJudged ? Verdict::Pass : Verdict::Info;
     record(verdict,
            "pplus=%u pin=%u pin_range=%s single=%u meter=%s err=%d pct=%u cell=%d usbstat=%s ext=%s radio=%d "
-           "spread=%u n=%u spread_judged=%d cutoff_margin=%s fw_write=%s no_cell_notice=%d onscreen=%lus fails=%s",
-           pPlusMv, pin, range, singlePinMv, meter, meterEntered ? error : 0, percent, cellPresent() ? 1 : 0,
+           "spread=%u n=%u spread_judged=%d battery_only=%d cutoff_margin=%s fw_write=%s no_cell_notice=%d "
+           "onscreen=%lus fails=%s",
+           pPlusMv, pin, range, singlePinMv, meter, meterEntered ? error : 0, percent, hasUsableNodeVoltage() ? 1 : 0,
            chargeStateName(charge),
            !externalKnown  ? "unknown"
            : externalPower ? "yes"
                            : "no",
-           radioOn ? 1 : 0, spread, windowCount, spreadJudged ? 1 : 0, marginText, writeBlocked ? "blocked" : "allowed",
-           noCellNotice ? 1 : 0, (millis() - openedAt) / 1000UL,
+           radioOn ? 1 : 0, spread, windowCount, spreadJudged ? 1 : 0, batteryOnly ? 1 : 0, marginText,
+           writeBlocked ? "blocked" : "allowed", noCellNotice ? 1 : 0, (millis() - openedAt) / 1000UL,
            fails[0] == '\0' ? (meterEntered ? "none" : "no_meter_value") : fails);
   }
 
@@ -236,7 +273,7 @@ class BatteryTest final : public TestScreen {
       page.rowf("Meter", "not entered (%d)", meterMv);
     }
     page.rowf("Percent (10 % steps)", "%u %%", percent);
-    page.row("Cell", cellPresent() ? "present (P+ >= 2500 mV)" : "none (P+ < 2500 mV)");
+    page.row("P+ voltage", hasUsableNodeVoltage() ? "at or above 2500 mV" : "below 2500 mV");
     // The reader's header and status bar on external power with no chargeable cell.
     if (noCellNotice) {
       page.rowf("Reader's battery label", "%s (no cell, or one too flat to charge)", tr(STR_NO_BATTERY));
@@ -257,10 +294,12 @@ class BatteryTest final : public TestScreen {
     page.row("Cutoff", cutoff);
     // Mirrors HalPowerManager::firmwareUpdateBlockedByBattery() without its log line.
     const auto& policy = BoardConfig::powerPolicy();
-    if (policy.firmwareUpdateMinMv != 0) {
-      const int allowance = radioOn ? policy.cutoffRadioAllowanceMv : 0;
-      const bool blocked = !onExternalPower() && cellPresent() && pPlusMv + allowance < policy.firmwareUpdateMinMv;
-      page.rowf("Firmware writes", "%s (%u mV floor)", blocked ? "blocked" : "allowed", policy.firmwareUpdateMinMv);
+    if (BatteryMonitor::confirmedExternalIdle()) {
+      page.row("Firmware writes", "USB supply confirmed");
+    } else if (policy.firmwareUpdateMinMv != 0) {
+      const bool blocked = bq21040::blocksWrite(pPlusMv, policy.firmwareUpdateMinMv);
+      page.rowf("Firmware writes", "%s (%u-%u mV)", blocked ? "blocked" : "allowed", policy.firmwareUpdateMinMv,
+                bq21040::MAX_EXPECTED_MV);
     }
     const unsigned long onScreen = (millis() - openedAt) / 1000UL;
     page.rowf("On this screen", "%lu:%02lu", onScreen / 60UL, onScreen % 60UL);
@@ -282,6 +321,9 @@ class BatteryTest final : public TestScreen {
   bool radioOn = false;
   bool noCellNotice = false;  // HalPowerManager::noChargeableCell()
   int meterMv = 0;
+  bool batteryPhase = false;
+  bool confirmedBatteryPhase = false;
+  char meterPrompt[152] = {};
   bool meterEntered = false;
   uint16_t window[WINDOW] = {};
   uint8_t windowHead = 0;

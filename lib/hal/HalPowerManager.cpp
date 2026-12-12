@@ -303,6 +303,16 @@ bool HalPowerManager::firmwareUpdateBlockedByBattery() const {
   const uint16_t minMv = BoardConfig::powerPolicy().firmwareUpdateMinMv;
   if (minMv == 0) return false;
   const BatteryMonitor battery;
+#if FREEINK_DEVICE_SILKSCREEN
+  if (BoardConfig::isSilkscreen()) {
+    BatteryMonitor::pollChargeStatus();
+    if (BatteryMonitor::confirmedExternalIdle(true)) return false;
+    const uint16_t mv = battery.readMillivoltsAveraged(16);
+    if (!bq21040::blocksWrite(mv, minMv)) return false;
+    LOG_ERR("PWR", "P+ %u mV outside firmware-write range %u to %u mV", mv, minMv, bq21040::MAX_EXPECTED_MV);
+    return true;
+  }
+#endif
   bool known = false;
   if (battery.isExternalPowerPresent(&known) && known) return false;  // USB carries the write
   const uint16_t mv = battery.readMillivoltsAveraged(16);
@@ -319,18 +329,13 @@ bool HalPowerManager::noChargeableCell() const {
   const unsigned long now = millis();
   if (_noCellPolledMs != 0 && now - _noCellPolledMs < BATTERY_POLL_MS) return _noCellCached;
   _noCellPolledMs = now != 0 ? now : 1;
-  // The charger's no-battery blink decides by itself: the charger then holds P+
-  // between its recharge threshold and 4.2 V, so P+ cannot show the missing cell.
-  bool noCell = BatteryMonitor::chargeStatus() == BoardConfig::ChargeState::NoBattery;
-  if (noCell) {
-    if (!_noCellCached) LOG_INF("PWR", "Charger's no-battery blink: no chargeable cell");
-  } else if (gpio.isUsbConnected()) {
-    // Set below CELL_PRESENT_MIN_MV, cleared only at NO_CELL_CLEAR_MV, so a flat
-    // cell charging up through the threshold does not flip the label.
-    static const BatteryMonitor battery;
+  const auto state = BatteryMonitor::chargeStatus();
+  bool noCell = state == BoardConfig::ChargeState::NoBattery;
+  if (!noCell && BatteryMonitor::confirmedExternalIdle() && gpio.isUsbConnected()) {
+    const BatteryMonitor battery;
     const uint16_t mv = battery.readMillivoltsAveraged(4);
-    noCell = mv < (_noCellCached ? NO_CELL_CLEAR_MV : BatteryMonitor::CELL_PRESENT_MIN_MV);
-    if (noCell && !_noCellCached) LOG_INF("PWR", "External power, battery %u mV: no chargeable cell", mv);
+    noCell = bq21040::evidence(state, mv) == bq21040::Evidence::LowNode;
+    if (noCell && !_noCellCached) LOG_INF("PWR", "External power, P+ %u mV: no chargeable voltage", mv);
   }
   _noCellCached = noCell;
   return _noCellCached;

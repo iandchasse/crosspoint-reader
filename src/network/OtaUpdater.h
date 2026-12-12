@@ -22,6 +22,7 @@ class OtaUpdater {
     INTERNAL_UPDATE_ERROR,
     OOM_ERROR,
     WRONG_DEVICE_ERROR,
+    POWER_UNSAFE,
   };
 
   size_t getProcessedSize() const { return processedSize; }

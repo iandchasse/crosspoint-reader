@@ -253,7 +253,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Never" (default) - Always show battery percentage
   - "In Reader" - Show battery percentage everywhere except in reading mode
   - "Always" - Always hide battery percentage
-  - On Silkscreen the percentage moves in 5% steps (100 from 98% up), estimated from the cell's voltage (there is no fuel gauge): it reads a few percent low while the light is on or the device is busy, and high while charging. The diagnostic `silkscreen-batlog` build (`silkscreen-368-batlog` on the 3.68" variant) keeps 1% steps.
+  - Silkscreen uses one build for TP4056 and BQ21040 chargers. The percentage uses quiet voltage readings in 5% steps (1% in battery-log builds). USB idle holds the trusted value. On a cold USB-idle boot it seeds an estimate capped at 99%; only the legacy confirmed Complete signal sets 100%. See [charger compatibility](docs/silkscreen/CHARGER-COMPATIBILITY.md) for the limits, no-battery indications and update power requirements.
 
 - **Refresh Frequency**: Set how often the screen does a full refresh while reading to reduce ghosting; options are every 1, 5, 10, 15, or 30 pages.
 

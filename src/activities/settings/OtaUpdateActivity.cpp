@@ -12,6 +12,12 @@
 #include "fontIds.h"
 #include "network/OtaUpdater.h"
 
+namespace {
+const char* updatePowerMessage() {
+  return BoardConfig::isSilkscreen() ? tr(STR_FIRMWARE_UPDATE_BATTERY_RANGE) : tr(STR_BATTERY_TOO_LOW_FOR_UPDATE);
+}
+}  // namespace
+
 void OtaUpdateActivity::finishCheck(const State terminalState, const char* detail) {
   {
     RenderLock lock(*this);
@@ -70,7 +76,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
       // PowerConfig::firmwareUpdateMinMv: a write that browns out halfway is
       // worse than no update.
       if (powerManager.firmwareUpdateBlockedByBattery()) {
-        finishCheck(FAILED, tr(STR_BATTERY_TOO_LOW_FOR_UPDATE));
+        finishCheck(FAILED, updatePowerMessage());
         requestUpdate();
         return;
       }
@@ -204,7 +210,10 @@ void OtaUpdateActivity::runUpdateInstall() {
 
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update failed: %d", res);
-    finishCheck(FAILED, res == OtaUpdater::WRONG_DEVICE_ERROR ? tr(STR_FIRMWARE_WRONG_DEVICE) : nullptr);
+    const char* detail = nullptr;
+    if (res == OtaUpdater::WRONG_DEVICE_ERROR) detail = tr(STR_FIRMWARE_WRONG_DEVICE);
+    if (res == OtaUpdater::POWER_UNSAFE) detail = updatePowerMessage();
+    finishCheck(FAILED, detail);
     requestUpdate();
     return;
   }

@@ -408,13 +408,10 @@ bool HalGPIO::verifyPowerButtonWakeup() {
 
 bool HalGPIO::isUsbConnected() const {
   if (BoardConfig::hasChargeStatusLadder()) {
-    // No VBUS sense: infer USB from the decoded charge-status ladder (charger idle,
-    // charging or complete). Until it decodes (about 1.5 s after boot, or about
-    // 8.5-9.5 s with the cell already charged, because Complete needs 8 stable
-    // samples to rule out the no-battery blink), and during the no-battery blink,
-    // keep the last known answer, which starts as "not connected" at boot. Once a
-    // decoded state has been lost (readings stuck outside every window), report
-    // "not connected": that only re-arms the battery awake ceiling.
+    // Rev 1.04 infers USB power from the decoded IO9 ladder. Neither state with
+    // USB present proves that the source is carrying the reader's load. Keep
+    // the last observation during decoder acquisition, then use the battery
+    // policy if the decoder has lost the state.
     static const BatteryMonitor ladderBattery;
     bool known = false;
     const bool present = ladderBattery.isExternalPowerPresent(&known);

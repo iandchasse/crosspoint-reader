@@ -21,6 +21,7 @@
 
 #include <cstdio>
 
+#include "ChargeBench.h"
 #include "TestFactories.h"
 #include "TestNames.h"
 #include "TextBuffer.h"
@@ -41,10 +42,7 @@ constexpr uint32_t USB_DRIVE_MAGIC = 0x55534244;  // "USBD"
 constexpr unsigned long SAMPLE_MS = 250;
 constexpr unsigned long REDRAW_MS = 5000;
 constexpr unsigned long MIN_REDRAW_MS = 1000;
-// Both signals must agree this soon after the first one changed. Complete needs
-// 8 stable ladder samples (about 8.5-9.5 s), the no-battery blink about 8 s.
-constexpr unsigned long AGREE_MS = 3000;
-constexpr unsigned long AGREE_SLOW_MS = 10000;
+// Time allowed between the host and the Rev 1.04 status-ladder changes.
 constexpr uint8_t HISTORY = 4;
 
 constexpr int QUESTION_D2 = 1;
@@ -121,14 +119,25 @@ class UsbTest final : public TestScreen {
     if (drivePending) ask(QUESTION_DRIVE_RESULT, DRIVE_HEADING, DRIVE_BODY, DRIVE_ANSWERS, 4);
   }
 
-  void onTick() override {
+  void onTick() override { observe(false, true); }
+  void onQuestionTick() override { observe(false, false); }
+
+  void observe(bool force, bool repaint) {
     const unsigned long now = millis();
-    if (now - sampledAt < SAMPLE_MS) return;
+    const unsigned long elapsed = now - sampledAt;
+    if (!force && elapsed < SAMPLE_MS) return;
     const bool before[2] = {host, usb};
     sample();
-    if (host != before[0]) noteChange(Signal::Host, host, now);
-    if (usb != before[1]) noteChange(Signal::Usb, usb, now);
-    if ((dirty && now - drawnAt >= MIN_REDRAW_MS) || now - drawnAt >= REDRAW_MS) redraw();
+    hostSeen |= host;
+    if (elapsed > 2 * SAMPLE_MS) {
+      // Edges during a stalled UI cannot be assigned the same fabricated timestamp.
+      lastChangeAt[0] = lastChangeAt[1] = 0;
+      observationGap = true;
+    } else {
+      if (host != before[0]) noteChange(Signal::Host, host, now);
+      if (usb != before[1]) noteChange(Signal::Usb, usb, now);
+    }
+    if (repaint && ((dirty && now - drawnAt >= MIN_REDRAW_MS) || now - drawnAt >= REDRAW_MS)) redraw();
   }
 
   const char* slotLabel(const Slot slot) const override {
@@ -161,7 +170,7 @@ class UsbTest final : public TestScreen {
         }
         ask(QUESTION_START_DRIVE, START_HEADING, START_BODY, START_ANSWERS, 2);
       } else {
-        ask(QUESTION_D2, D2_HEADING, D2_BODY, D2_ANSWERS, 2);
+        ask(QUESTION_D2, D2_HEADING, D2_BODY, D2_ANSWERS, 2, true);
       }
     }
   }
@@ -188,10 +197,12 @@ class UsbTest final : public TestScreen {
   }
 
   void startStage() {
+    sample();  // Establish a fresh baseline before counting stage edges.
     historyCount = 0;
     lastChangeAt[0] = 0;
     lastChangeAt[1] = 0;
-    hostSeen = false;
+    hostSeen = host;
+    observationGap = false;
     redraw();
   }
 
@@ -202,7 +213,6 @@ class UsbTest final : public TestScreen {
     }
     history[historyCount++] = {now, signal, value};
     lastChangeAt[static_cast<int>(signal)] = now;
-    if (signal == Signal::Host && value) hostSeen = true;
     LOG_INF("TEST", "P4: %s %s", signal == Signal::Host ? "USB host" : "USB power (USB_STAT)",
             value ? "present" : "gone");
     dirty = true;
@@ -216,24 +226,28 @@ class UsbTest final : public TestScreen {
   }
 
   void judge(const bool d2Lit) {
+    observe(true, false);
     const Stage& s = STAGES[stage];
-    const bool slowLadder = charge == State::Complete || charge == State::NoBattery;
-    const unsigned long limit = slowLadder ? AGREE_SLOW_MS : AGREE_MS;
     unsigned long apart = 0;
     const bool both = agreement(apart);
+    const unsigned long limit = chargebench::statusSettleLimitMs(charge);
     char fails[64] = "";
     if (host != s.host) addFailure(fails, sizeof(fails), "host");
-    if (usb != s.usb) addFailure(fails, sizeof(fails), "usb_stat");
+    if (usb != s.usb || !chargebench::current(BatteryMonitor::chargeLadderDiagnostics(), millis()))
+      addFailure(fails, sizeof(fails), "usb_stat");
     if (d2Lit != s.usb) addFailure(fails, sizeof(fails), "d2");
     // A charger has no data lines: a host must never show during that stage.
     if (!s.host && s.usb && hostSeen) addFailure(fails, sizeof(fails), "host_on_charger");
     if (s.host == s.usb && both && apart > limit) addFailure(fails, sizeof(fails), "slow");
     char apartText[16] = "n/a";
     if (both) snprintf(apartText, sizeof(apartText), "%lu", apart);
-    record(fails[0] == '\0' ? Verdict::Pass : Verdict::Fail,
-           "stage=%d host=%d cdc=%d usb_stat=%d charge=%s d2=%d apart_ms=%s limit_ms=%lu changes=%u fails=%s",
+    const bool incomplete = s.host == s.usb ? !both : observationGap;
+    record(fails[0]     ? Verdict::Fail
+           : incomplete ? Verdict::Info
+                        : Verdict::Pass,
+           "stage=%d host=%d cdc=%d usb_stat=%d charge=%s d2=%d apart_ms=%s limit_ms=%lu changes=%u gap=%d fails=%s",
            stage + 1, host ? 1 : 0, cdc ? 1 : 0, usb ? 1 : 0, chargeStateName(charge), d2Lit ? 1 : 0, apartText, limit,
-           historyCount, fails[0] == '\0' ? "none" : fails);
+           historyCount, observationGap ? 1 : 0, fails[0] == '\0' ? "none" : fails);
   }
 
   void startDrive() {
@@ -262,7 +276,12 @@ class UsbTest final : public TestScreen {
     page.rowf("Expected host / power / D2", "%s / %s / %s", s.host ? "yes" : "no", s.usb ? "yes" : "no",
               s.usb ? "lit" : "dark");
     unsigned long apart = 0;
-    if (agreement(apart)) page.rowf("Last changes apart", "%lu ms", apart);
+    if (agreement(apart))
+      page.rowf("Last changes apart", "%lu ms", apart);
+    else if (s.host == s.usb)
+      page.paragraph("Select this stage before switching both data and power. Repeat if an edge was missed.", 2);
+    else if (observationGap)
+      page.paragraph("Repeat this stage with USB power only. A host observation was missed.", 2);
     const unsigned long now = millis();
     for (uint8_t i = 0; i < historyCount; ++i) {
       const Change& c = history[historyCount - 1 - i];
@@ -280,6 +299,7 @@ class UsbTest final : public TestScreen {
   bool usb = false;
   State charge = State::Unknown;
   bool hostSeen = false;  // a host showed during this stage
+  bool observationGap = false;
   bool drivePending = false;
   bool dirty = false;
   unsigned long sampledAt = 0;

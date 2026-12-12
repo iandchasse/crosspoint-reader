@@ -5,6 +5,8 @@
 // ip4_addr.h unless seen first. Pin this order; clang-format would otherwise sort
 // the local header last and break the build.
 #include "HttpDownloader.h"
+#include <BoardConfig.h>
+#include <HalPowerManager.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <ReleaseJsonParser.h>
@@ -152,6 +154,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     return INTERNAL_UPDATE_ERROR;
   }
 
+  const bool checkPower = BoardConfig::isSilkscreen();
+  if (checkPower && powerManager.firmwareUpdateBlockedByBattery()) return POWER_UNSAFE;
   esp_ota_handle_t otaHandle = 0;
   esp_err_t esp_err = esp_ota_begin(updatePartition, OTA_SIZE_UNKNOWN, &otaHandle);
   if (esp_err != ESP_OK) {
@@ -162,6 +166,9 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   processedSize = 0;
   int lastReportedPct = -1;
   bool flashOk = true;
+  bool powerUnsafe = false;
+  size_t nextPowerCheckOffset = 0;
+  uint32_t lastPowerCheckMs = millis();
   // The image streams in chunks; only the first bytes carry the header. Buffer
   // the first 14 bytes so we can read chip_id (esp_image_header_t offset 12)
   // and reject a wrong-MCU image before it overwrites the OTA partition.
@@ -196,6 +203,13 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
               static_cast<int>(board_tag::boardNameLen()), board_tag::boardName());
       return false;  // abort the transfer
     }
+    const uint32_t now = millis();
+    if (checkPower && (processedSize + len >= nextPowerCheckOffset || now - lastPowerCheckMs >= 250)) {
+      powerUnsafe = powerManager.firmwareUpdateBlockedByBattery();
+      if (powerUnsafe) return false;
+      nextPowerCheckOffset = processedSize + 64 * 1024;
+      lastPowerCheckMs = now;
+    }
     if (esp_ota_write(otaHandle, data, len) != ESP_OK) {
       flashOk = false;
       return false;  // abort the transfer
@@ -214,6 +228,10 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     return true;
   });
 
+  if (powerUnsafe) {
+    esp_ota_abort(otaHandle);
+    return POWER_UNSAFE;
+  }
   if (wrongChip || tagScanner.mismatch()) {
     LOG_ERR("OTA", "Firmware install aborted: wrong device");
     esp_ota_abort(otaHandle);
@@ -232,6 +250,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
     return INTERNAL_UPDATE_ERROR;
   }
 
+  if (checkPower && powerManager.firmwareUpdateBlockedByBattery()) return POWER_UNSAFE;
   esp_err = esp_ota_set_boot_partition(updatePartition);
   if (esp_err != ESP_OK) {
     LOG_ERR("OTA", "esp_ota_set_boot_partition failed: %s", esp_err_to_name(esp_err));

@@ -51,15 +51,15 @@ inline constexpr char BOARD_TAG[] = "Board tag";
 inline constexpr char SLEEP_P5_PATH[] = "P5 path";
 // MEAS-01 targets and the pin levels to probe while asleep (POWER.md §2, §4),
 // left on the retained sleep screen. Lines fit a 480 px portrait width.
-inline constexpr char SLEEP_CURRENT_HEADING[] = "Sleep current at J5, 3.8 V, USB and UART off";
+inline constexpr char SLEEP_CURRENT_HEADING[] = "J5 sleep, 3.5-3.9 V routine, USB and UART off";
 inline constexpr const char* SLEEP_CURRENT_LINES[] = {
 #if FREEINK_SILKSCREEN_368
-    // The 3.68" variant has no touch; 58-73 uA is the 4.26" board's, a GDEQ0426T82's 2-6 uA in it.
-    "No touch in this build: 58-73 uA (4.26\" panel)",
+    // The 3.68" variant has no touch; 44-46 uA is the 4.26" board's, a GDEQ0426T82's 2-6 uA in it.
+    "No touch in this build: 44-46 uA (4.26\" panel)",
     "This panel's own draw: not in hand, record it",
 #else
-    "No touch tail: 58-73 uA",
-    "FT6336U tail hibernated: 113-130 uA",
+    "No touch tail: 44-46 uA typical, 86 uA limit",
+    "FT6336U hibernated: 99-101 uA typical, 141 uA limit",
 #endif
     "Wait 60 s, then average 60 s",
 };

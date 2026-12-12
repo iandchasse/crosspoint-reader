@@ -82,7 +82,7 @@ constexpr char TAIL_HEADING[] = "Touch tail";
 constexpr char TAIL_BODY[] = "No touch controller answered at boot. Is a touch tail (-T01C/-FT01C) fitted on J4?";
 
 constexpr char INTRO[] =
-    "Confirm: calibrate at five targets. Left: check the targets with the current mapping. Right: gestures. "
+    "Confirm: calibrate at five targets. Left: check all five targets with the shipped profile. Right: gestures. "
     "Up/Down try the eight swap/flip combinations. A tap here shows where it lands.";
 constexpr char TARGET_HINT[] =
     "Tap the boxed target. The touch buttons are off: keys only. Back stops, Confirm starts again.";
@@ -92,12 +92,12 @@ constexpr char GESTURE_HINT[] =
     "Left clears, Back stops.";
 constexpr char NO_TOUCH[] =
     "No touch controller answered the probe this boot (FT6336U at 0x38, and a GT911 only in an alternate-jumper "
-    "build). Record says whether a tail is fitted: none is a pass (the board runs touchless), a fitted one a "
+    "build). Record says whether a tail is fitted: none skips the mapping check, a fitted one a "
     "failure.";
 
 enum class Mode : uint8_t { Idle, Calibrate, Verify, Gestures };
 // Where the mapping in force came from, when it is not the profile's.
-enum class Source : uint8_t { Fitted, ByHand };
+enum class Source : uint8_t { Profile, Fitted, ByHand };
 enum SwipeIndex : uint8_t { SWIPE_LEFT, SWIPE_RIGHT, SWIPE_UP, SWIPE_DOWN, SWIPES };
 constexpr const char* SWIPE_CODES[SWIPES] = {"L", "R", "U", "D"};
 
@@ -223,7 +223,12 @@ class TouchMappingTest final : public TestScreen {
   void onStart() override {
     active = gpio.hasTouch();
     diag = touchInput().touchDiagnostics();
-    if (active) profileMapping();  // captured before anything here changes it
+    if (active) restoreProfile();
+  }
+
+  void restoreProfile() {
+    // Capture the boot mapping before the first RAM override; reuse it across activity instances.
+    if (touchInput().setTouchMapping(profileMapping())) source = Source::Profile;
   }
 
   bool touchIsTestInput() const override { return mode != Mode::Idle; }
@@ -263,13 +268,16 @@ class TouchMappingTest final : public TestScreen {
     switch (mode) {
       case Mode::Idle:
         if (slot == Slot::Confirm) startTargets(Mode::Calibrate);
-        if (slot == Slot::Left) startTargets(Mode::Verify);
+        if (slot == Slot::Left) {
+          restoreProfile();
+          startTargets(Mode::Verify);
+        }
         if (slot == Slot::Right) startGestures();
         return;
       case Mode::Calibrate:
         if (slot == Slot::Confirm) startTargets(Mode::Calibrate);
         if (slot == Slot::Left) {
-          touchInput().setTouchMapping(profileMapping());
+          restoreProfile();
           fitResidualPx = -1;
           LOG_INF("TEST", "T11: profile touch mapping back in force");
           hint = "The profile's mapping is back in force.";
@@ -320,7 +328,7 @@ class TouchMappingTest final : public TestScreen {
     const bool fitted = answer == 1;
     char touchId[24];
     formatTouchIdToken(touchId, sizeof(touchId));
-    record(fitted ? Verdict::Fail : Verdict::Pass,
+    record(fitted ? Verdict::Fail : Verdict::Skip,
            "touch=absent tail=%s probe_ran=%d cached=%d resets=%u touch_id=%s gt911_fallback=%d fails=%s",
            fitted ? "fitted" : "none", diag.probeRan ? 1 : 0, diag.probeCached ? 1 : 0,
            static_cast<unsigned>(diag.resetPulses), touchId, gt911Fallback() ? 1 : 0,
@@ -526,12 +534,16 @@ class TouchMappingTest final : public TestScreen {
     if (worst > TOLERANCE_PX) addFailure(fails, sizeof(fails), "off_target");
     if (!diag.active) addFailure(fails, sizeof(fails), "inactive");
     if (diag.probeRan && !diag.probeFound) addFailure(fails, sizeof(fails), "probe");
-    record(fails[0] != '\0' ? Verdict::Fail : Verdict::Pass,
-           "swap=%d flipx=%d flipy=%d rawx=%u-%u rawy=%u-%u mapping=%s maxerr=%dpx err=%s ctrl=%s@0x%02x id=%s "
-           "gt911_fallback=%d fails=%s",
-           m.swapXY ? 1 : 0, m.flipX ? 1 : 0, m.flipY ? 1 : 0, m.rawMinX, m.rawMaxX, m.rawMinY, m.rawMaxY,
-           mappingName(m), worst, errors, touchControllerName(BoardConfig::ACTIVE.touch.controller), diag.address,
-           idText(), gt911Fallback() ? 1 : 0, fails[0] != '\0' ? fails : "none");
+    const bool shipped = source == Source::Profile && sameMapping(m, profileMapping());
+    record(
+        fails[0] != '\0' ? Verdict::Fail
+        : shipped        ? Verdict::Pass
+                         : Verdict::Info,
+        "swap=%d flipx=%d flipy=%d rawx=%u-%u rawy=%u-%u mapping=%s targets=%d maxerr=%dpx err=%s ctrl=%s@0x%02x id=%s "
+        "gt911_fallback=%d fails=%s",
+        m.swapXY ? 1 : 0, m.flipX ? 1 : 0, m.flipY ? 1 : 0, m.rawMinX, m.rawMaxX, m.rawMinY, m.rawMaxY, mappingName(m),
+        TARGETS, worst, errors, touchControllerName(BoardConfig::ACTIVE.touch.controller), diag.address, idText(),
+        gt911Fallback() ? 1 : 0, fails[0] != '\0' ? fails : "none");
     setMode(Mode::Idle);
   }
 
@@ -653,10 +665,14 @@ class TouchMappingTest final : public TestScreen {
     }
     if (drags == 0) addFailure(fails, sizeof(fails), "no_drag");
     if (drags != 0 && dragGapPx > DRAG_MAX_GAP_PX) addFailure(fails, sizeof(fails), "drag_gaps");
-    record(fails[0] != '\0' ? Verdict::Fail : Verdict::Pass,
-           "taps=%u long=%u@%lums swipes=L%u/R%u/U%u/D%u drags=%u gap=%dpx fails=%s", taps0, longPresses,
+    const Mapping m = touchInput().touchMapping();
+    const bool shipped = source == Source::Profile && sameMapping(m, profileMapping());
+    record(fails[0] != '\0' ? Verdict::Fail
+           : shipped        ? Verdict::Pass
+                            : Verdict::Info,
+           "taps=%u long=%u@%lums swipes=L%u/R%u/U%u/D%u drags=%u gap=%dpx mapping=%s fails=%s", taps0, longPresses,
            lastLongPressMs, swipes[SWIPE_LEFT], swipes[SWIPE_RIGHT], swipes[SWIPE_UP], swipes[SWIPE_DOWN], drags,
-           dragGapPx, fails[0] != '\0' ? fails : "none");
+           dragGapPx, mappingName(m), fails[0] != '\0' ? fails : "none");
   }
 
   // --- drawing (render task) --------------------------------------------------
@@ -705,7 +721,7 @@ class TouchMappingTest final : public TestScreen {
   }
 
   const char* mappingName(const Mapping& m) const {
-    if (sameMapping(m, profileMapping())) return "profile";
+    if (source == Source::Profile && sameMapping(m, profileMapping())) return "profile";
     return source == Source::Fitted ? "fitted" : "by_hand";
   }
 

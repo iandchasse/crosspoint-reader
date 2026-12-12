@@ -304,8 +304,9 @@ bool TestScreen::confirmLightLoad() {
 }
 
 bool TestScreen::ask(const int question, const char* heading, const char* body, const char* const* answers,
-                     const int count) {
-  auto prompt = makeUniqueNoThrow<TestChoiceActivity>(renderer, mappedInput, heading, body, answers, count);
+                     const int count, const bool observe) {
+  auto prompt = makeUniqueNoThrow<TestChoiceActivity>(renderer, mappedInput, heading, body, answers, count,
+                                                      observe ? this : nullptr);
   if (!prompt) {
     LOG_ERR("TEST", "OOM: question prompt");
     return false;

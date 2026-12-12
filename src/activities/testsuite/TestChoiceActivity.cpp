@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "TestScreen.h"
+
 namespace testsuite {
 
 // Room for the longest question (8 lines of the dialog's body font at its
@@ -31,6 +33,7 @@ void TestChoiceActivity::render(RenderLock&&) {
 }
 
 void TestChoiceActivity::loop() {
+  if (observer) observer->onQuestionTick();
   if (popup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
   // Dismissed without an answer (Back, or a tap outside the dialog).
   ActivityResult res;

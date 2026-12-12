@@ -33,18 +33,15 @@
 namespace testsuite {
 namespace {
 
-// MEAS-01 (POWER.md §1, §4): the typical floor; the budget's datasheet maximum
-// without the U3 ground current (row 4, still to measure), which a reading above
-// only flags; and the maximum with row 4 counted, above which it fails. With an
-// FT6336U tail, +55 uA hibernated.
-constexpr uint16_t TYPICAL_LOW_UA = 58;
-constexpr uint16_t TYPICAL_HIGH_UA = 73;
-constexpr uint16_t BUDGET_UA = 95;
-constexpr uint16_t LIMIT_UA = 110;
-constexpr uint16_t TOUCH_TYPICAL_LOW_UA = 113;
-constexpr uint16_t TOUCH_TYPICAL_HIGH_UA = 130;
-constexpr uint16_t TOUCH_BUDGET_UA = 150;
-constexpr uint16_t TOUCH_LIMIT_UA = 165;
+// Rev 1.04 hardware budget (§16): 44 uA typical with J2 out, 46 uA
+// with the reference panel fitted, 86 uA board limit. A hibernated FT6336U
+// contributes about 55 uA; the resulting 141 uA is an engineering screen.
+constexpr uint16_t TYPICAL_LOW_UA = 44;
+constexpr uint16_t TYPICAL_HIGH_UA = 46;
+constexpr uint16_t LIMIT_UA = 86;
+constexpr uint16_t TOUCH_TYPICAL_LOW_UA = TYPICAL_LOW_UA + 55;
+constexpr uint16_t TOUCH_TYPICAL_HIGH_UA = TYPICAL_HIGH_UA + 55;
+constexpr uint16_t TOUCH_LIMIT_UA = LIMIT_UA + 55;
 // "All paths agree within about 2 uA", plus the meter's last digit.
 constexpr int AGREE_UA = 3;
 constexpr uint16_t MAX_UA = 9999;
@@ -57,10 +54,7 @@ constexpr uint16_t R5_ENTRY_MAX_MV = 3300;
 constexpr uint16_t R34_MAX_TENTHS = 2;  // 0.1 mV units
 constexpr uint16_t R34_ENTRY_MAX_TENTHS = 9999;
 // J2 flex in vs out (same touch set-up): the GDEQ0426T82 sleeps at 2-6 uA, so a
-// gap above 8 uA (with the meter's digit) fails on an SSD1677 panel. The UC8279D
-// panel's own draw is not in hand: its gap is recorded, not judged. Neither is
-// the Silkscreen 3.68" variant's UC8279d; its 58-73 uA typical,
-// 95 uA flag and 110 uA limit are the board's, with the 4.26" panel's 2-6 uA in them.
+// gap above 8 uA flags the SSD1677. The UC8279D gap is recorded for characterization.
 constexpr int FLEX_GAP_MAX_UA = 8;
 // What a P5 record says of the limits above. On the 3.68" variant they are the 4.26" board's, with the
 // GDEQ0426T82's 2-6 uA in them: this panel's own deep-sleep draw is not in hand (POWER.md row 17), and the
@@ -92,7 +86,7 @@ constexpr char RELEASE_BODY[] =
 constexpr char OBSERVED_HEADING[] = "What the meter showed";
 
 constexpr char ARM_INTRO[] =
-    "MEAS-01 (TEST-SUITE.md P5): a meter in series with the cell at J5; USB, UART and light off; card in. Wait 60 s "
+    "MEAS-01 (TEST-SUITE.md P5): J5 3.5-3.9 V, series meter; USB, UART and light off; card in. Wait 60 s "
     "after the sleep screen, average 60 s. Left/Right: path. Confirm: arm.";
 constexpr char RESULT_INTRO[] =
     "Enter what the meter showed while asleep, one line at a time: Left/Right and Up/Down change it, Confirm moves "
@@ -117,7 +111,7 @@ constexpr const char* HIGH_LINES[] = {
 #else
     "Touch: +55 uA hibernated, +220 uA awake, about 1.1 mA with TP_RST low",
 #endif
-    "mA: CE/D2 back-feed (HW-08) or an unparked SD bus (SD_VDD about 3.2 V)",
+    "mA: D2/VBUS back-feed (HW-08) or an unparked SD bus (SD_VDD about 3.2 V)",
 };
 constexpr char STAGE_ONE_NOTE[] =
     "No input after a wake: the first sleep is done. Opening this screen was input, so the 180 s timeout will not "
@@ -375,7 +369,6 @@ class SleepWakeTest final : public TestScreen {
   }
 
   uint16_t limitUa() const { return slept.touchActive ? TOUCH_LIMIT_UA : LIMIT_UA; }
-  uint16_t budgetUa() const { return slept.touchActive ? TOUCH_BUDGET_UA : BUDGET_UA; }
 
   // Whether the entry came the way the armed path should bring it.
   void checkPath(char* fails, const size_t size) const {
@@ -423,7 +416,7 @@ class SleepWakeTest final : public TestScreen {
     char fails[112] = "";
     checkPath(fails, sizeof(fails));
     if (!powerWake) addFailure(fails, sizeof(fails), "wake");
-    if (entered && microamps > limitUa()) addFailure(fails, sizeof(fails), "current");
+    if (entered && (microamps == 0 || microamps > limitUa())) addFailure(fails, sizeof(fails), "current");
     if (observed == 1 || observed == 2) addFailure(fails, sizeof(fails), "observed");
     if (r5Entered && r5Mv >= R5_MAX_MV) addFailure(fails, sizeof(fails), "r5_backfeed");
     if (r34Entered && r34Tenths >= R34_MAX_TENTHS) addFailure(fails, sizeof(fails), "r34_backfeed");
@@ -472,12 +465,12 @@ class SleepWakeTest final : public TestScreen {
     formatWakeMask(mask, sizeof(mask), ext1Mask);
     record(verdict,
            "path=%s stage=%u from_timeout=%d armed_ago_s=%lu uptime_s=%lu usb_at_entry=%d host_at_entry=%d touch=%d "
-           "wake=%s ext1=%s power_wake=%d asleep_s=%s current_ua=%s limit_ua=%u above_ds_budget=%d" P5_LIMIT_BASIS
+           "wake=%s ext1=%s power_wake=%d asleep_s=%s current_ua=%s limit_ua=%u above_limit=%d" P5_LIMIT_BASIS
            " spread_ua=%d observed=%d flex=%s r5_mv=%s r34_mv=%s flex_gap_ua=%s fails=%s",
            sleepPathCode(slept.path), slept.stage, slept.fromTimeout ? 1 : 0,
            static_cast<unsigned long>(slept.armedAgoMs / 1000), static_cast<unsigned long>(slept.uptimeMs / 1000),
            slept.usbConnected ? 1 : 0, slept.usbHost ? 1 : 0, slept.touchActive ? 1 : 0, wakeCauseName(wake), mask,
-           powerWake ? 1 : 0, asleep, current, limitUa(), entered && microamps > budgetUa() ? 1 : 0, spread, observed,
+           powerWake ? 1 : 0, asleep, current, limitUa(), entered && microamps > limitUa() ? 1 : 0, spread, observed,
            flexOut ? "out" : "in", r5, r34, flexGap, fails[0] == '\0' ? "none" : fails);
   }
 
@@ -544,18 +537,17 @@ class SleepWakeTest final : public TestScreen {
     if (asleepKnown) page.rowf("Asleep (RTC)", "%ld min %02ld s", asleepS / 60, asleepS % 60);
 #if FREEINK_SILKSCREEN_368
     // The 4.26" board's numbers, with its panel's 2-6 uA in them: this panel's own draw is not in hand.
-    page.rowf("Expected, 4.26\" panel in it", "%u-%u uA typical, flag %u, fail %u",
+    page.rowf("Expected, 4.26\" panel in it", "%u-%u uA typical, limit %u",
               slept.touchActive ? TOUCH_TYPICAL_LOW_UA : TYPICAL_LOW_UA,
-              slept.touchActive ? TOUCH_TYPICAL_HIGH_UA : TYPICAL_HIGH_UA, budgetUa(), limitUa());
+              slept.touchActive ? TOUCH_TYPICAL_HIGH_UA : TYPICAL_HIGH_UA, limitUa());
 #else
-    page.rowf("Expected", "%u-%u uA typical, flag %u, fail %u",
-              slept.touchActive ? TOUCH_TYPICAL_LOW_UA : TYPICAL_LOW_UA,
-              slept.touchActive ? TOUCH_TYPICAL_HIGH_UA : TYPICAL_HIGH_UA, budgetUa(), limitUa());
+    page.rowf("Expected", "%u-%u uA typical, limit %u", slept.touchActive ? TOUCH_TYPICAL_LOW_UA : TYPICAL_LOW_UA,
+              slept.touchActive ? TOUCH_TYPICAL_HIGH_UA : TYPICAL_HIGH_UA, limitUa());
 #endif
     page.setCompact(false);
     page.gap(8);
     drawEntries(page);
-    if (entered && microamps > budgetUa()) {
+    if (entered && microamps > limitUa()) {
       page.gap(4);
       page.setCompact(true);
       page.heading(HIGH_HEADING);

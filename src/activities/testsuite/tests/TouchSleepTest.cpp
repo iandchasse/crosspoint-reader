@@ -55,8 +55,13 @@ constexpr char INTRO[] =
     "Confirm: hibernate as each sleep entry does (a NACK: reset, retry). Left: reset, then hibernate (a reset-loop "
     "sleep). Each must be ACKed, then the address go quiet. Right restarts. The sleep entry: sleep, wake, open T12.";
 constexpr char CURRENT_NOTE[] =
-    "J4 pin 2 (a uA meter in place of R42, TEST-SUITE.md T12): about 220 uA awake and untouched for 10 s, 55 uA "
-    "hibernated. About 1.1 mA: TP_RST (IO11) held LOW, a fault.";
+#if SILKSCREEN_TOUCH_ALT_JUMPERS
+    "Alternate CT wiring: confirm J4 pin 4 is VDD through the PTC at R66. Use a qualified CT interposer and "
+    "panel-specific limits.";
+#else
+    "FT default: measure only J4 pin 2 in series via the touch interposer; keep F4 fitted. Typical: 220 uA after "
+    "10 s untouched, 55 uA hibernated. About 1.1 mA suggests TP_RST held LOW.";
+#endif
 constexpr char ASLEEP_NOTE[] = "The controller is asleep: touch is off until a restart. Use the keys; Right restarts.";
 constexpr char NO_TOUCH[] =
     "No touch controller answered at boot: nothing to hibernate. A board without a tail still sends one best-effort "

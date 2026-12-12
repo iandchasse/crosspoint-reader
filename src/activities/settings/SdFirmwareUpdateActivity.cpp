@@ -15,6 +15,12 @@
 #include "fontIds.h"
 #include "network/FirmwareFlasher.h"
 
+namespace {
+const char* updatePowerMessage() {
+  return BoardConfig::isSilkscreen() ? tr(STR_FIRMWARE_UPDATE_BATTERY_RANGE) : tr(STR_BATTERY_TOO_LOW_FOR_UPDATE);
+}
+}  // namespace
+
 void SdFirmwareUpdateActivity::onEnter() {
   Activity::onEnter();
   // Build-identity marker — confirms which firmware build owns the SD update flow.
@@ -70,7 +76,7 @@ bool SdFirmwareUpdateActivity::validateFirmware() {
   // PowerConfig::firmwareUpdateMinMv: a write that browns out halfway is worse
   // than no update. Checked again right before the write.
   if (powerManager.firmwareUpdateBlockedByBattery()) {
-    errorMessage = tr(STR_BATTERY_TOO_LOW_FOR_UPDATE);
+    errorMessage = updatePowerMessage();
     return false;
   }
 
@@ -159,8 +165,8 @@ void SdFirmwareUpdateActivity::onConfirmationResult(const ActivityResult& result
 }
 
 void SdFirmwareUpdateActivity::performUpdate() {
-  if (powerManager.firmwareUpdateBlockedByBattery()) {  // USB may have left during the prompt
-    errorMessage = tr(STR_BATTERY_TOO_LOW_FOR_UPDATE);
+  if (powerManager.firmwareUpdateBlockedByBattery()) {
+    errorMessage = updatePowerMessage();
     RenderLock lock(*this);
     state = State::FAILED;
     requestUpdate();
@@ -187,9 +193,10 @@ void SdFirmwareUpdateActivity::performUpdate() {
     // BAD_CHIP / WRONG_BOARD here is the TOCTOU re-validation catching a
     // wrong-device image the pre-confirmation pass missed (e.g. the SD card
     // was swapped).
-    errorMessage = result == firmware_flash::Result::BAD_CHIP || result == firmware_flash::Result::WRONG_BOARD
-                       ? tr(STR_FIRMWARE_WRONG_DEVICE)
-                       : tr(STR_FIRMWARE_WRITE_FAILED);
+    errorMessage = tr(STR_FIRMWARE_WRITE_FAILED);
+    if (result == firmware_flash::Result::BAD_CHIP || result == firmware_flash::Result::WRONG_BOARD)
+      errorMessage = tr(STR_FIRMWARE_WRONG_DEVICE);
+    if (result == firmware_flash::Result::POWER_UNSAFE) errorMessage = updatePowerMessage();
     RenderLock lock(*this);
     state = State::FAILED;
     requestUpdate();

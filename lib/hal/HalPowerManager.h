@@ -137,10 +137,9 @@ class HalPowerManager {
   // did; the caller still restarts on exit to clear the heap the radio left.
   static bool releaseIdleRadio(const char* tag);
 
-  // True when writing a firmware image now could brown out: on battery below
-  // PowerConfig::firmwareUpdateMinMv (less PowerConfig::cutoffRadioAllowanceMv
-  // while the radio is on). False on boards without the check, on external
-  // power, and with no cell fitted.
+  // Silkscreen requires confirmed mux-selected USB or measured P+ between the
+  // write floor and 4250 mV. Shared CHG grants no exemption or radio allowance.
+  // Other boards retain their own external-power and battery-floor policy.
   bool firmwareUpdateBlockedByBattery() const;
 
   // Get battery percentage (range 0-100)
@@ -166,14 +165,9 @@ class HalPowerManager {
   bool atFullClock() const { return !isLowPower; }
 #endif
 
-  // PowerConfig::noChargeableCellNotice: the charge-status ladder shows the
-  // charger's no-battery blink, or external power runs the board and the battery
-  // reads below BatteryMonitor::CELL_PRESENT_MIN_MV (until it reads
-  // NO_CELL_CLEAR_MV again), so there is no cell or one too flat to charge;
-  // battery displays say that instead of a charge state. Always false on boards
-  // without the field. Reads at most once per BATTERY_POLL_MS.
+  // Legacy no-cell blink, or confirmed USB idle with P+ below 1 V. A BQ21040
+  // open node at float cannot be identified. Reads at most once per BATTERY_POLL_MS.
   bool noChargeableCell() const;
-  static constexpr uint16_t NO_CELL_CLEAR_MV = BatteryMonitor::CELL_PRESENT_MIN_MV + 100;
 
   // One fresh reading. False when the battery cannot be read, which
   // getBatteryPercentage() reports as its last value or 0.

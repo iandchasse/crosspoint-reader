@@ -705,3 +705,4 @@ STR_TAPS_AND_GESTURES: "Taps and gestures"
 STR_PAGE_TURN_LONG_PRESS: "Page turn long press"
 
 STR_POWER_DOUBLE_CLICK: "Double click"
+STR_FIRMWARE_UPDATE_BATTERY_RANGE: "Use stable USB power, or a battery reading within 3.60-4.25 V."
