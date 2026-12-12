@@ -194,3 +194,20 @@ The procedure is [UPSTREAM-SYNC.md](UPSTREAM-SYNC.md); older, hand-written recor
 - ci:silkscreen-368: silkscreen-368 exit=0 flash=5730537 ram=126552 warnings=5 narrowing=5, warnings=5.
 All ten linked-image audits, both no-touch negative controls and the isolated recovery watchdog checks passed.
 - Reviewed: Read the incoming and final census and conflict PR intent. Preserved local power, battery, key and SDK contracts; promoted the owner-tested manufacturer UC8279 alignment/B/W plus X3 AA path for normal 4.26-inch builds. Repaired the isolated CrossInk recovery power/watchdog path and consumed its first wake release. Four initial independent reviews and one targeted follow-up are recorded; affected host checks and all ten final builds/image audits passed. Both historical 4.5-inch experiments remain unchanged. Final synced images still need hardware checks.
+
+## 2026-12-12  SDK +29 (ebbd3f59), CrossPoint +23 (upstream/develop 5937ec3a)
+
+- Merged: SDK +29 (ebbd3f59), CrossPoint +23 (upstream/develop 5937ec3a). Total 0m33s; census items: 18.
+- Final builds ran separately before the integration commits, on the exact reviewed source trees; final SDK pins and the preserved upstream host-script executable bit are publication-only differences.
+- cp:silkscreen-batlog: PlatformIO 246.13s; flash=5379622, RAM=116052, warnings=0; image checks passed.
+- cp:silkscreen: PlatformIO 245.16s; flash=5414226, RAM=114516, warnings=0; image checks passed.
+- cp:silkscreen-368: PlatformIO 244.99s; flash=5392166, RAM=114204, warnings=0; image checks passed.
+- cp:silkscreen-test: PlatformIO 144.83s; flash=2773558, RAM=101780, warnings=0; image checks passed.
+- cp:silkscreen-368-test: PlatformIO 713.78s; flash=2738730, RAM=101436, warnings=0; image checks passed.
+- cp:silkscreen-750-experimental: PlatformIO 832.43s; flash=5365059, RAM=113972, warnings=0; image checks passed.
+- cp:silkscreen-576-experimental: PlatformIO 659.77s; flash=5365523, RAM=114988, warnings=0; image checks passed.
+- ci:silkscreen-batlog: PlatformIO 1041.57s; flash=5896957, RAM=132376, warnings=5; image checks passed.
+- ci:silkscreen: PlatformIO 979.66s; flash=5887217, RAM=130792, warnings=5; image checks passed.
+- ci:silkscreen-368: PlatformIO 1111.12s; flash=5746049, RAM=126896, warnings=5; image checks passed.
+All ten linked-image audits, both live no-touch negative controls and isolated recovery watchdog checks passed. Selected host suites: CP388, CI629 native tests; SDK16 suites; profile78 cases; six serial-hook positives and six expected negative controls; app power/input/display checks. Hardware checks remain with the owner.
+- Reviewed: Read incoming/final census and conflict PR intent. Preserved accepted charger compatibility, battery, frontlight, SSD1677 toggle, manufacturer UC8279 and shared SDK contracts; kept Silkscreen368 at10MHz and X3 rebase separate. Fixed serial WiFi cutoff/upload cleanup/awake-ceiling gaps using existing APIs, excluded its server from bench builds, and kept hybrid physical key access. All four independent reviews and one targeted follow-up are clear. Host checks and ten final builds/images passed; held4.5-inch fallbacks unchanged. FreeInk main has two later unpinned commits, intentionally excluded by sync policy.

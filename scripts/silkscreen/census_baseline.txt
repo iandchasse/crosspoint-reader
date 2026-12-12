@@ -1,4 +1,4 @@
-# silkscreen sync census; app 9c93b3e4, sdk 246bee4; RULE<TAB>path<TAB>count<TAB>text
+# silkscreen sync census; app 0d7a5d6e, sdk b6b95cf; RULE<TAB>path<TAB>count<TAB>text
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::awakeCeilingPassed(const unsigned long sleepTimeoutMs) const {
 AWAKE	lib/hal/HalPowerManager.cpp	1	bool HalPowerManager::backgroundNetworkMustStop(const unsigned long sleepTimeoutMs) {
 AWAKE	lib/hal/HalPowerManager.cpp	1	const unsigned long ceilingMs = awakeCeilingMs(sleepTimeoutMs);
@@ -32,10 +32,11 @@ AWAKE	src/activities/settings/SettingsActivity.cpp	1	SETTINGS.sleepTimeoutMinute
 AWAKE	src/activities/settings/SettingsActivity.cpp	1	if (SETTINGS.sleepTimeoutMinutes >= CrossPointSettings::SLEEP_TIMEOUT_NEVER_MINUTES) {
 AWAKE	src/activities/settings/SettingsActivity.cpp	1	if (setting.valuePtr == &CrossPointSettings::sleepTimeoutMinutes) return SettingsSection::Display;
 AWAKE	src/activities/settings/SettingsActivity.cpp	1	renderer, mappedInput, "SleepTimeoutInterval", StrId::STR_TIME_TO_SLEEP, SETTINGS.sleepTimeoutMinutes,
-AWAKE	src/main.cpp	1	#if defined(CROSSPOINT_NO_AUTO_SLEEP) && CROSSPOINT_NO_AUTO_SLEEP
+AWAKE	src/main.cpp	2	#if defined(CROSSPOINT_NO_AUTO_SLEEP) && CROSSPOINT_NO_AUTO_SLEEP
 AWAKE	src/main.cpp	1	HalPowerManager::awakeCeilingMs(sleepTimeoutMs) / 60000UL);
 AWAKE	src/main.cpp	1	LOG_DBG("SLP", "Auto-sleep triggered after %lu ms of inactivity", sleepTimeoutMs);
 AWAKE	src/main.cpp	1	allowSleepAt = millis() + (isSilentReboot ? 0 : 2000);
+AWAKE	src/main.cpp	1	const bool governedByTimeout = sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && !debugWifiActive &&
 AWAKE	src/main.cpp	1	const unsigned long sleepTimeoutMs = 0;
 AWAKE	src/main.cpp	1	const unsigned long sleepTimeoutMs = SETTINGS.getSleepTimeoutMs();
 AWAKE	src/main.cpp	1	if (!awaitingClickWindow && millis() >= allowSleepAt && mappedInputManager.powerSleepRequested()) {
@@ -48,7 +49,6 @@ AWAKE	src/main.cpp	1	if (sleepTimeoutMs > 0 && millis() - lastActivityTime >= sl
 AWAKE	src/main.cpp	1	lastActivityTime += activityDuration;
 AWAKE	src/main.cpp	1	lastActivityTime = millis(); // Reset inactivity timer
 AWAKE	src/main.cpp	1	loopStartTime >= allowSleepAt && mappedInputManager.wasPowerSingleClick()) {
-AWAKE	src/main.cpp	1	sleepTimeoutMs > 0 && !activityManager.preventAutoSleep() && !keyHeld && !timeoutLiftedByRemote;
 AWAKE	src/main.cpp	1	static unsigned long allowSleepAt = 0;
 AWAKE	src/main.cpp	1	static unsigned long lastActivityTime = millis();
 AWAKE	src/network/CrossPointWebServer.cpp	1	if (BoardConfig::powerPolicy().awakeCeilingMin > 0) {
@@ -160,6 +160,7 @@ LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	NO_FRONTLIGHT, // e-
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	NO_FRONTLIGHT, // frontlight: none
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	NO_FRONTLIGHT, // no LEDC pins; the frontlight is the I2C driver in i2cFrontlight below
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	NO_FRONTLIGHT, // no frontlight — stock reports "Frontlight hardware is disabled on this board"
+LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	NO_I2C_FRONTLIGHT, // i2cFrontlight
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.loadProbePeriodMs * 10u <= SILKSCREEN.frontlight.loadProbeWindowMs,
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.loadProbePeriodMs * 5u <= SILKSCREEN.frontlight.blendConfirmWindowMs,
 LIGHT	sdk:libs/hardware/BoardConfig/include/BoardConfig.h	1	SILKSCREEN.frontlight.startupIdleMaxMv <= SILKSCREEN.frontlight.startupRiseMinMv &&
@@ -625,6 +626,9 @@ NET	src/activities/plugins/PluginCatalogActivity.cpp	1	return pluginhttp::reques
 NET	src/activities/plugins/PluginCatalogActivity.cpp	1	return pluginhttp::requestToFile(session.get(), req.url, req.method, req.body, req.headers, BROWSE_TMP_PATH,
 NET	src/activities/settings/FontDownloadActivity.cpp	1	auto result = HttpDownloader::downloadToFile(
 NET	src/activities/settings/FontDownloadActivity.cpp	1	auto result = HttpDownloader::downloadToFile(FONT_MANIFEST_URL, MANIFEST_TMP, nullptr);
+NET	src/main.cpp	1	const bool debugWifiActive = debugWifiConnecting || (debugWebServer && debugWebServer->isRunning());
+NET	src/main.cpp	1	debugWebServer = makeUniqueNoThrow<CrossPointWebServer>();
+NET	src/main.cpp	1	if (debugWebServer && debugWebServer->isRunning()) {
 NET	src/network/CrossPointWebServer.cpp	1	LOG_DBG("WEB", "[MEM] Free heap after WebServer allocation: %d bytes", ESP.getFreeHeap());
 NET	src/network/CrossPointWebServer.cpp	1	NetworkClient client = server->client();
 NET	src/network/CrossPointWebServer.cpp	1	class CrossPointHttpServer final : public WebServer {
@@ -672,6 +676,10 @@ PINS	lib/hal/HalPowerManager.cpp	1	pinMode(pin, OUTPUT);
 PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	gpio_set_level(rst, 1);
 PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	gpio_set_level(static_cast<gpio_num_t>(pins.cs), 1);
 PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(_coCs, OUTPUT);
+PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(_pins.cs, OUTPUT);
+PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(_pins.mosi, INPUT_PULLUP);
+PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(_pins.mosi, OUTPUT);
+PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(_pins.sclk, OUTPUT);
 PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(pins.busy, INPUT);
 PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(pins.busy, INPUT_PULLDOWN); // no external pull: a missing panel reads not-busy
 PINS	sdk:libs/display/FreeInkDisplay/src/bus/EpdBus.cpp	1	pinMode(pins.busy, INPUT_PULLUP);
@@ -698,6 +706,7 @@ PINS	sdk:libs/hardware/AudioManager/src/AudioManager.cpp	1	pinMode(cfg.enable, O
 PINS	sdk:libs/hardware/BatteryMonitor/src/BatteryMonitor.cpp	1	const uint32_t c = analogReadMilliVolts(_adcPin);
 PINS	sdk:libs/hardware/BatteryMonitor/src/BatteryMonitor.cpp	1	for (uint8_t i = 0; i < n; ++i) sum += analogReadMilliVolts(ladder.pin);
 PINS	sdk:libs/hardware/BatteryMonitor/src/BatteryMonitor.cpp	1	for (uint8_t i = 0; i < samples; ++i) sum += analogReadMilliVolts(_adcPin);
+PINS	sdk:libs/hardware/BatteryMonitor/src/BatteryMonitor.cpp	1	for (uint8_t i = 0; i < samples; ++i) sum += analogReadMilliVolts(ladder.pin);
 PINS	sdk:libs/hardware/BatteryMonitor/src/BatteryMonitor.cpp	1	pinMode(_chargeStatusPin, BoardConfig::ACTIVE.batteryChargeStatusActiveHigh ? INPUT : INPUT_PULLUP);
 PINS	sdk:libs/hardware/BatteryMonitor/src/BatteryMonitor.cpp	1	pinMode(ce, OUTPUT);
 PINS	sdk:libs/hardware/BatteryMonitor/src/BatteryMonitor.cpp	1	pinMode(ladder.pin, INPUT); // no internal pulls: they would swamp a 1 M-class ladder
@@ -968,10 +977,11 @@ RADIO	src/activities/settings/PluginHubInstallActivity.cpp	1	WiFi.disconnect(tru
 RADIO	src/activities/settings/PluginHubInstallActivity.cpp	1	WiFi.mode(WIFI_OFF);
 RADIO	src/activities/settings/SettingsActivity.cpp	1	WiFi.disconnect(false);
 RADIO	src/main.cpp	1	WiFi.begin(network.ssid.c_str(), network.password.c_str());
+RADIO	src/main.cpp	1	WiFi.begin(ssid.c_str(), password.c_str());
 RADIO	src/main.cpp	1	WiFi.disconnect(true);
 RADIO	src/main.cpp	1	WiFi.disconnect(true, true);
-RADIO	src/main.cpp	1	WiFi.mode(WIFI_OFF);
-RADIO	src/main.cpp	1	WiFi.mode(WIFI_STA);
+RADIO	src/main.cpp	3	WiFi.mode(WIFI_OFF);
+RADIO	src/main.cpp	2	WiFi.mode(WIFI_STA);
 RADIO	src/main.cpp	1	WiFi.setSleep(false);
 RADIO	src/main.cpp	1	const esp_err_t err = esp_wifi_set_max_tx_power(static_cast<int8_t>(BoardConfig::ACTIVE.wifiMaxTxPower));
 RADIO	src/main.cpp	1	const int16_t found = WiFi.scanNetworks();
@@ -1014,6 +1024,7 @@ SD	src/activities/network/UsbDriveActivity.cpp	1	Storage.endUsbDrive();
 SD	src/activities/network/UsbDriveActivity.cpp	1	if (!Storage.beginUsbDrive()) {
 SD	src/activities/network/UsbDriveActivity.cpp	1	if (!restartRequested) Storage.endUsbDrive();
 SD	src/main.cpp	1	if (!Storage.begin()) {
+TOUCH	lib/hal/HalGPIO.cpp	1	attachInterrupt(digitalPinToInterrupt(BoardConfig::ACTIVE.touch.irq), onTouchEdge, CHANGE);
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::hasFrontButtons() const { return !hasTouch() || BoardConfig::ACTIVE.touch.buttonsAlongsideTouch; }
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::hasTouch() const { return inputMgr.hasTouch(); }
 TOUCH	lib/hal/HalGPIO.cpp	1	bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const {
@@ -1025,6 +1036,7 @@ TOUCH	lib/hal/HalGPIO.cpp	1	if (hasTouch()) {
 TOUCH	lib/hal/HalGPIO.cpp	1	return inputMgr.isTouchHeldAt(nx, ny);
 TOUCH	lib/hal/HalGPIO.cpp	1	return inputMgr.isTouchTapCandidate(nx, ny, heldMs);
 TOUCH	lib/hal/HalGPIO.cpp	1	return inputMgr.wasSwipe(nxStart, nyStart, nxEnd, nyEnd);
+TOUCH	lib/hal/HalGPIO.cpp	1	void IRAM_ATTR onTouchEdge() { s_touchEdge.store(true, std::memory_order_relaxed); }
 TOUCH	lib/hal/HalGPIO.h	1	bool hasTouch() const;
 TOUCH	lib/hal/HalGPIO.h	1	bool isTouchHeldAt(float& nx, float& ny) const;
 TOUCH	lib/hal/HalGPIO.h	1	bool isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const;
@@ -1250,9 +1262,9 @@ TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	if (swipe =
 TOUCH	src/activities/reader/EpubReaderPercentSelectionActivity.cpp	1	keypadActive = mappedInput.hasTouch();
 TOUCH	src/activities/reader/KOReaderSyncActivity.cpp	2	if (!mappedInput.hasTouch()) {
 TOUCH	src/activities/reader/ReaderActivity.cpp	1	!fromTilt && SETTINGS.longPressButtonBehavior == SETTINGS.CHAPTER_SKIP && heldMs >= ReaderUtils::SKIP_HOLD_MS;
+TOUCH	src/activities/reader/ReaderUtils.h	1	(!isBackSharedWithPower && mappedInput.wasLongPressed(MappedInputManager::Button::Back, GO_BACK_OR_HOME_MS)) ||
 TOUCH	src/activities/reader/ReaderUtils.h	1	SETTINGS.previousPageGesture == CrossPointSettings::INVERTED_TAP) != rtlBook;
 TOUCH	src/activities/reader/ReaderUtils.h	1	const auto dir = input.wasSwipe();
-TOUCH	src/activities/reader/ReaderUtils.h	1	const bool backTriggered = mappedInput.wasLongPressed(MappedInputManager::Button::Back, GO_BACK_OR_HOME_MS) ||
 TOUCH	src/activities/reader/ReaderUtils.h	1	const bool inverted = (SETTINGS.pageTurnGesture == CrossPointSettings::INVERTED_TAP ||
 TOUCH	src/activities/reader/ReaderUtils.h	1	const bool longPress = mappedInput.getHeldTime() >= GO_BACK_OR_HOME_MS;
 TOUCH	src/activities/reader/ReaderUtils.h	1	const bool nextTaps = gestureAllowsTap(SETTINGS.pageTurnGesture);
@@ -1494,7 +1506,7 @@ WAKE	src/main.cpp	1	if (!deepSleepInProgress && sawRenderBusy) BatteryLogWriter:
 WAKE	src/main.cpp	1	if (deepSleepInProgress) return;
 WAKE	src/main.cpp	1	if (deepSleepInProgress) return; // sleeping supersedes the heap-defrag reboot
 WAKE	src/main.cpp	1	if (deepSleepInProgress) return; // sleeping supersedes the storage handoff reboot
-WAKE	src/main.cpp	7	powerManager.startDeepSleep(gpio);
+WAKE	src/main.cpp	6	powerManager.startDeepSleep(gpio);
 WAKE	src/main.cpp	1	powerManager.startDeepSleep(gpio, wakeOnHeldButton);
 WAKE	src/main.cpp	2	powerManager.startDeepSleepMinimal(gpio);
 WAKE	src/main.cpp	1	static bool deepSleepInProgress = false;
